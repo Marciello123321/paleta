@@ -6,11 +6,13 @@ const $$ = s => document.querySelectorAll(s);
 const CATS = [['Wszystko', null, 'all'], ['Noże', 'knife', 'knife'], ['Rękawiczki', 'gloves', 'gloves'], ['Karabiny', 'rifle', 'rifle'], ['Pistolety', 'pistol', 'pistol'], ['SMG', 'smg', 'smg'], ['Strzelby', 'shotgun', 'shotgun'], ['Ciężkie', 'mg', 'mg'], ['Naklejki', 'sticker', 'sticker'], ['Skrzynki', 'case', 'case'], ['Agenci', 'agent', 'agent'], ['Ulubione', 'fav', 'heart']];
 const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const CAT_NAME = { knife: 'Nóż', gloves: 'Rękawiczki', rifle: 'Karabin', pistol: 'Pistolet', smg: 'SMG', shotgun: 'Strzelba', mg: 'Karabin maszynowy', sticker: 'Naklejka', case: 'Skrzynka', agent: 'Agent' };
-const WEARS = [['Factory New', 'FN', '#4ade80', 'Prosto z fabryki'], ['Minimal Wear', 'MW', '#a3e635', 'Lekko znoszone'], ['Field-Tested', 'FT', '#facc15', 'Po terenie'], ['Well-Worn', 'WW', '#fb923c', 'Znoszone'], ['Battle-Scarred', 'BS', '#ef4444', 'Zniszczone']];
+const WEARS = [['Factory New', 'FN', '#22ff88', 'Prosto z fabryki'], ['Minimal Wear', 'MW', '#b6ff2e', 'Lekko znoszone'], ['Field-Tested', 'FT', '#ffd60a', 'Po terenie'], ['Well-Worn', 'WW', '#ff8a1f', 'Znoszone'], ['Battle-Scarred', 'BS', '#ff3d4f', 'Zniszczone']];
 const WEAR_POS = [3.5, 11, 26, 41.5, 72];
 const QUALS = ['Wszystkie', 'StatTrak™', 'Souvenir', '★ Noże i rękawice'];
-const RARS = [['Consumer', '#b0c3d9'], ['Industrial', '#5e98d9'], ['Mil-Spec', '#4b69ff'], ['Restricted', '#8847ff'], ['Classified', '#d32ce6'], ['Covert', '#eb4b4b'], ['Contraband', '#e4ae39']];
+const RARS = [['Consumer', '#b0c3d9', '#cfdcec'], ['Industrial', '#5e98d9', '#4aa3ff'], ['Mil-Spec', '#4b69ff', '#4f6dff'], ['Restricted', '#8847ff', '#9d4dff'], ['Classified', '#d32ce6', '#ec3cff'], ['Covert', '#eb4b4b', '#ff3d4f'], ['Contraband', '#e4ae39', '#ffb21f']];
 const PAGE = 48;
+// żywsze, bardziej nasycone kolory rzadkości
+const VIVID = { '#b0c3d9': '#cfdcec', '#5e98d9': '#4aa3ff', '#4b69ff': '#4f6dff', '#8847ff': '#9d4dff', '#d32ce6': '#ec3cff', '#eb4b4b': '#ff3d4f', '#e4ae39': '#ffb21f', '#ade55c': '#9cff4a', '#e4ae33': '#ffb21f' };
 const CDN = 'https://community.fastly.steamstatic.com/economy/image/';
 
 const FAV = new Set(JSON.parse(localStorage.fav || '[]'));
@@ -48,7 +50,7 @@ function parse(r) {
     h, base, weapon: rest.length ? w : '', skin: rest.length ? rest.join(' | ') : w,
     wear: wm ? WEARS.findIndex(x => x[0] === wm[1]) : -1,
     star: full.startsWith('★'), stt: full.includes('StatTrak™'), sv: /^Souvenir /.test(full),
-    p: r.p ?? null, m: r.m ?? null, v: r.v || '', q: r.q || 0, k: r.k, color: r.c || '#8b8b96', rar: RARS.findIndex(x => x[1] === col),
+    p: r.p ?? null, m: r.m ?? null, v: r.v || '', q: r.q || 0, k: r.k, color: VIVID[col] || r.c || '#8b8b96', rar: RARS.findIndex(x => x[1] === col),
     img: r.u || (r.i ? CDN + r.i + '/360fx360f' : ''), search: h.toLowerCase()
   };
 }
@@ -101,7 +103,7 @@ function renderFilters() {
   $('#cats').innerHTML = CATS.map((c, i) => `<button class="${i === st.cat ? 'on' : ''}" data-i="${i}">${icon(c[2])}${c[0]}</button>`).join('');
   chips($('#wearChips'), WEARS, i => st.wear.has(i), w => `<i style="background:${w[2]}"></i>${w[1]} · ${w[3]}`);
   chips($('#qualChips'), QUALS, i => st.qual === i, q => q);
-  chips($('#rarChips'), RARS, i => st.rar.has(i), r => `<i style="background:${r[1]}"></i>${r[0]}`);
+  chips($('#rarChips'), RARS, i => st.rar.has(i), r => `<i style="background:${r[2]}"></i>${r[0]}`);
   $('#filterDot').hidden = !(st.wear.size || st.qual || st.rar.size || st.min >= 0 || st.max >= 0 || st.sort !== 'pop');
 }
 const onChip = (sel, fn) => $(sel).addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { fn(+b.dataset.i); renderFilters(); apply(); } });
@@ -160,10 +162,10 @@ new IntersectionObserver(e => { if (e[0].isIntersecting) more(); }, { rootMargin
 
 function card(x, i) {
   const fav = FAV.has(x.h);
-  const tags = (x.star ? '<span class="tag star">★</span>' : '') + (x.stt ? '<span class="tag st">StatTrak™</span>' : '') + (x.sv ? '<span class="tag sv">Souvenir</span>' : '');
-  const wear = x.wear >= 0 ? `<div class="wear"><div class="wearbar"><b style="left:${WEAR_POS[x.wear]}%"></b></div><div class="wearlbl">${WEARS[x.wear][3]}</div></div>` : '';
+  const tags = (x.stt ? '<span class="tag st">StatTrak™</span>' : '') + (x.sv ? '<span class="tag sv">Souvenir</span>' : '');
+  const wear = x.wear >= 0 ? `<div class="wear"><div class="wearbar"><b style="left:${WEAR_POS[x.wear]}%"></b></div><div class="wearlbl" style="color:${WEARS[x.wear][2]}">${WEARS[x.wear][3]}</div></div>` : '';
   return `<article class="card" style="--c:${x.color};--d:${(i % PAGE) < 16 ? (i % PAGE) * 20 : 0}ms" data-h="${esc(x.h)}">
-    <div class="chead"><span class="rar" style="color:${x.color}">${x.rar >= 0 ? RARS[x.rar][0] : x.star ? '★ Ekstremalnie rzadki' : ''}</span>${x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : ''}</div>
+    <div class="chead"><span class="rar"><i></i>${x.star ? (x.k === 'gloves' ? 'Rękawice ★' : 'Nóż ★') : x.rar >= 0 ? RARS[x.rar][0] : (CAT_NAME[x.k] || '')}</span>${x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : ''}</div>
     <button class="heart${fav ? ' on' : ''}" data-fav aria-label="Ulubione">${icon('heart')}</button>
     <div class="pic">${img(x)}</div>
     <div class="weapon">${esc(x.weapon || CAT_NAME[x.k] || '')}</div>
@@ -191,7 +193,7 @@ function showModal(h) {
   const same = st.all.filter(i => i.base === x.base && i.stt === x.stt && i.sv === x.sv && i.wear >= 0).sort((a, b) => a.wear - b.wear);
   const title = (x.star ? '★ ' : '') + (x.stt ? 'StatTrak™ ' : '') + (x.sv ? 'Souvenir ' : '') + x.skin;
   $('#modalBody').innerHTML = `
-    <div class="big">${img(x, true)}</div>
+    <div class="big" style="--c:${x.color}">${img(x, true)}</div>
     <div class="weapon">${esc(x.weapon || CAT_NAME[x.k] || '')}${x.rar >= 0 ? ` · <span style="color:${x.color}">${RARS[x.rar][0]}</span>` : ''}</div>
     <h2>${esc(title)}</h2>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b>${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
