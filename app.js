@@ -60,7 +60,7 @@ function apply() {
     (!cat || (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) && (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
     (!st.rar.size || st.rar.has(x.rar)) && !(min >= 0 && !(x.p >= min)) && !(max >= 0 && !(x.p <= max)) && words.every(w => x.search.includes(w)));
-  const cmp = { pop: (x, y) => rk(y) - rk(x) || y.p - x.p, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
+  const cmp = { pop: (x, y) => ((y.q >= 3) - (x.q >= 3)) || rk(y) - rk(x) || y.p - x.p, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
   st.list = a.sort(cmp); st.shown = PAGE; document.body.style.setProperty('--amb', AMB[cat] || '#ff8a2b'); draw();
 }
 
