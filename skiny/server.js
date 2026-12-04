@@ -37,7 +37,7 @@ http.createServer(async (req, res) => {
   try {
     if (u.pathname === '/api/search') return json(200, await steam(searchUrl(u.searchParams)));
     if (u.pathname === '/api/price') {
-      const name = (u.searchParams.get('name') || '').slice(0, 200);
+      const name = (u.searchParams.get('market_hash_name') || '').slice(0, 200);
       return json(200, await steam('https://steamcommunity.com/market/priceoverview/?appid=730&currency=6&market_hash_name=' + encodeURIComponent(name)));
     }
     let f = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
