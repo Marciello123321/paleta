@@ -5,18 +5,24 @@ on:
   push:
     paths: ['scripts/**', '.github/workflows/update-prices.yml']
 permissions: { contents: write }
-concurrency: { group: prices, cancel-in-progress: false }
+concurrency: { group: prices, cancel-in-progress: true }
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/fetch-data.mjs
-      - name: Zapis
+      - name: Szybkie ceny (Skinport)
         run: |
+          node scripts/fetch-data.mjs quick
           git config user.name "skiny-bot"; git config user.email "skiny-bot@users.noreply.github.com"
           git add data/items.json
-          git diff --cached --quiet || (git commit -m "Aktualizacja cen" && git pull --rebase -q && git push)
+          git diff --cached --quiet || (git commit -m "Aktualizacja cen (szybka)" && git pull --rebase -q && git push)
+      - name: Ceny ze Steam
+        continue-on-error: true
+        run: |
+          node scripts/fetch-data.mjs steam
+          git add data/items.json
+          git diff --cached --quiet || (git commit -m "Aktualizacja cen (Steam)" && git pull --rebase -q && git push)

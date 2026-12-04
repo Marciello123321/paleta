@@ -65,19 +65,24 @@ function apply() {
 function draw() {
   const n = st.list.length;
   $('#status').className = 'status';
-  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny ze Steam z <b>${ago(st.updated)}</b>${st.source === 'skinport' ? ' (źródło zastępcze)' : ''}` : st.live ? ' · ceny na żywo (Skinport)' : ' · ceny ze Steam w przygotowaniu');
-  $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map(card).join('') : '<div class="empty">😕 Nic nie znalazłem.<br>Zmień filtry albo szukaną frazę.</div>';
+  const priced = st.all.filter(x => x.p != null);
+  $('#heroStats').innerHTML = `<div><b>${st.all.length.toLocaleString('pl-PL')}</b><span>skinów</span></div><div><b>${priced.length.toLocaleString('pl-PL')}</b><span>z ceną</span></div><div><b>${st.updated ? ago(st.updated) : '—'}</b><span>aktualizacja</span></div>`;
+  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny: <b>${st.source === 'steam' ? 'rynek Steam' : 'Skinport (rynek Steam dochodzi)'}</b>` : st.live ? ' · ceny na żywo (Skinport)' : ' · ceny w przygotowaniu');
+  $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map((x, n) => card(x, n)).join('') : '<div class="empty">😕 Nic nie znalazłem.<br>Zmień filtry albo szukaną frazę.</div>';
   $('#moreBtn').hidden = st.shown >= n;
 }
 
-function card(x) {
+function card(x, n) {
   const tags = (x.star ? '<span class="tag star">★</span>' : '') + (x.stt ? '<span class="tag st">StatTrak™</span>' : '') + (x.sv ? '<span class="tag sv">Souvenir</span>' : '');
   const wear = x.wear >= 0 ? `<div class="wear"><div class="wearbar"><b style="left:${WEAR_POS[x.wear]}%"></b></div><div class="wearlbl"><span>${WEARS[x.wear][3]}</span><span>${WEARS[x.wear][1]}</span></div></div>` : '';
-  return `<div class="card" style="--c:${x.color}" data-h="${esc(x.h)}">
+  const rar = x.rar >= 0 ? `<span class="rar" style="color:${x.color}">${RARS[x.rar][0]}</span>` : '';
+  const wb = x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : '';
+  return `<div class="card" style="--c:${x.color};--d:${Math.min(n % PAGE, 20) * 25}ms" data-h="${esc(x.h)}">
+    <div class="top2">${rar}${wb}</div>
     <div class="img">${img(x)}</div>
-    <div class="weapon">${esc(x.weapon)}</div><div class="skin">${esc(x.skin)}</div>
+    <div class="weapon">${esc(x.weapon || (CATS.find(c => c[1] === x.k) || [''])[0].replace(/^\S+ /, ''))}</div><div class="skin">${esc(x.skin)}</div>
     <div class="tags">${tags}</div>${wear}
-    <div class="price"><strong class="${x.p == null ? 'na' : ''}">${x.p == null ? 'sprawdź cenę' : money(x.p)}</strong><span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
+    <div class="price">${x.p == null ? '<strong class="na">sprawdź cenę</strong>' : `<strong>${money(x.p).replace(' zł', '')}<small> zł</small></strong>`}<span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
 }
 const img = x => x.img ? `<img loading="lazy" src="${x.img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'🔫'}))">` : '<div class="ph">🔫</div>';
 
