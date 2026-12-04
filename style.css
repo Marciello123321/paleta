@@ -230,3 +230,20 @@ body::before{background:radial-gradient(900px 520px at 50% -8%,color-mix(in srgb
 .cats button.on{background:linear-gradient(135deg,var(--amb,#ff8a2b),color-mix(in srgb,var(--amb,#ff8a2b) 60%,#ff3d3d))}
 @media(prefers-reduced-motion:reduce){.card img,.rays,.sp,.t-legend::before,.t-epic::before,.hero::before,.hero::after{animation:none!important}}
 @media(max-width:800px){.rays{inset:-50% -30%}.hero::before,.hero::after{display:none}}
+
+/* film z inspectem */
+.vtabs{display:none;gap:6px;justify-content:center;margin-top:max(84px,calc(env(safe-area-inset-top) + 74px));z-index:3}
+.viewer.hasvid .vtabs{display:flex}
+.vtabs button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:var(--dim);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.vtabs button.on{background:#fff;color:#0b0f14}
+.vvideo{display:none;flex:1;align-items:center;justify-content:center;padding:14px}
+.viewer[data-mode=video] .vvideo{display:flex}
+.viewer[data-mode=video] .vstage,.viewer[data-mode=video] #vinspect{display:none}
+.vvideo iframe{border:0;border:0;border-radius:20px;background:#000;box-shadow:0 20px 60px #000c,0 0 40px color-mix(in srgb,var(--c) 30%,transparent)}
+.vvideo iframe.tall{aspect-ratio:9/16;height:min(calc(100vh - 290px),640px);width:auto;max-width:100%}
+.vvideo iframe.wide{aspect-ratio:16/9;width:min(100%,900px);height:auto}
+/* naprawa nachodzenia paska kategorii */
+.cats{top:var(--hh,64px)!important;background:rgba(7,9,13,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);mask-image:none;max-width:none;border-bottom:1px solid rgba(255,255,255,.05)}
+@media(min-width:1540px){.cats{padding-left:calc((100vw - 1500px)/2 + 20px)}}
+.filters{top:calc(var(--hh,64px) + 66px)}
+.viewer[data-mode=video] .vbtns .btn.sec{flex:1}.viewer[data-mode=video] .vinfo>span{display:none}

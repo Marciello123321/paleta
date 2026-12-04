@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Skiny CS2 – czytelny rynek Steam</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -78,10 +78,12 @@
 <div class="viewer" id="viewer" hidden>
   <button class="x" id="vclose" aria-label="Zamknij">✕</button>
   <div class="vtop"><b id="vname"></b><span id="vsub"></span></div>
+  <div class="vtabs"><button data-m="video" class="on">🎬 Inspect z gry</button><button data-m="3d">🧊 Podgląd 3D</button></div>
+  <div class="vvideo" id="vvideo"></div>
   <div class="vstage" id="vstage"><div class="vglow"></div><div class="vfloor"></div><div class="vscene"><div id="vobj"></div></div></div>
   <div class="vinfo"><div class="vbtns"><button class="btn anim" id="vinspect">⟳ Inspect <kbd>F</kbd></button><a id="vyt" class="btn sec" target="_blank" rel="noopener">▶ YouTube</a></div>
   <span>Przeciągnij palcem, żeby obracać · wciśnij F lub przycisk, żeby obejrzeć nóż jak w grze</span></div>
 </div>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

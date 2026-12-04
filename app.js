@@ -131,6 +131,21 @@ function pose(t, K) {
   const g = n => K[Math.min(K.length - 1, Math.max(0, n))], u = Math.min(1, Math.max(0, (t - K[i][0]) / (K[i + 1][0] - K[i][0])));
   return [1, 2, 3, 4, 5].map(n => cr(g(i - 1)[n], g(i)[n], g(i + 1)[n], g(i + 2)[n], u));
 }
+// filmy z inspectem z gry (YouTube, odtwarzane w aplikacji) – jeden na rodzaj noża
+const VIDS = [['M9 Bayonet', 'txRO7iZvAo4'], ['Bayonet', 'B-ovUVE46UY'], ['Karambit', 'SUuACZlskd0'], ['Butterfly', 'fLWv2BRRwH0'], ['Flip', 'MYZ2LZlo5SY'], ['Falchion', 'oiySebedaTE'],
+  ['Gut', 'OoTx1leFh8g'], ['Huntsman', '69nCtIkeEmo'], ['Bowie', '61mnFoklyew'], ['Shadow Daggers', 'xbi05Hyjjfk'], ['Talon', 'ZXI1n2j-5gY'], ['Ursus', 'CdODRjJHrg0'],
+  ['Stiletto', 'RPmkVSZsuYU'], ['Navaja', 'sKipE2ijtGw'], ['Skeleton', 'pKsloFkJzPA'], ['Classic', '60hUqvGiWns'], ['Paracord', '8M9hsJr6c7w'], ['Survival', 'BlGtfRGuaHA'],
+  ['Nomad', 'PP5bFcmWt_s'], ['Kukri', '5J2JCSyqbbc']];
+const WIDE = new Set(['B-ovUVE46UY', 'SUuACZlskd0', 'fLWv2BRRwH0', 'oiySebedaTE', 'pKsloFkJzPA', '5J2JCSyqbbc']);
+const vidFor = x => x.k === 'knife' ? (VIDS.find(v => (x.weapon || x.skin).includes(v[0])) || [])[1] : null;
+function vmode(m) {
+  const v = $('#viewer'); v.dataset.mode = m;
+  document.querySelectorAll('.vtabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  const id = v.dataset.vid;
+  $('#vvideo').innerHTML = m === 'video' && id ? `<iframe class="${WIDE.has(id) ? 'wide' : 'tall'}" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : '';
+  if (m === '3d') inspect();
+}
+document.querySelector('.vtabs').onclick = e => { const b = e.target.closest('button'); if (b) vmode(b.dataset.m); };
 function openViewer(x) {
   const v = $('#viewer'); v.hidden = false; v.style.setProperty('--c', x.color);
   $('#vname').textContent = (x.star ? '★ ' : '') + (x.weapon ? x.weapon + ' | ' : '') + x.skin;
@@ -140,6 +155,7 @@ function openViewer(x) {
   $('#vobj').innerHTML = Array.from({ length: L }, (_, n) => { const z = (n - (L - 1) / 2) * 0.8, edge = n === 0 || n === L - 1;
     return `<img src="${src}" alt="" draggable="false" style="transform:translateZ(${z}px);filter:brightness(${edge ? 1 : .32})">`; }).join('');
   const [an, label] = animFor(x); $('#vsub').textContent += ' · ' + label;
+  const vid = vidFor(x); $('#viewer').dataset.vid = vid || ''; if (vid) $('#vyt').href = 'https://www.youtube.com/watch?v=' + vid; $('#viewer').classList.toggle('hasvid', !!vid);
   V = { keys: ANIMS[an], t: 0, play: true, ox: 0, oy: 0, drag: false, lx: 0, ly: 0, idle: 0 };
   cancelAnimationFrame(raf); let last = performance.now();
   const tick = now => {
@@ -150,7 +166,7 @@ function openViewer(x) {
     $('#vobj').style.transform = `translateY(${p[3]}px) scale(${p[4]}) rotateX(${p[0] + V.ox}deg) rotateY(${p[1] + V.oy}deg) rotateZ(${p[2]}deg)`;
     raf = requestAnimationFrame(tick);
   };
-  raf = requestAnimationFrame(tick);
+  raf = requestAnimationFrame(tick); vmode(vid ? 'video' : '3d');
   const st0 = $('#vstage');
   st0.onpointerdown = e => { V.drag = true; V.play = false; V.lx = e.clientX; V.ly = e.clientY; st0.setPointerCapture(e.pointerId); };
   st0.onpointermove = e => { if (V.drag) { V.oy += (e.clientX - V.lx) * .7; V.ox = Math.max(-60, Math.min(60, V.ox - (e.clientY - V.ly) * .4)); V.lx = e.clientX; V.ly = e.clientY; } };
@@ -158,7 +174,7 @@ function openViewer(x) {
 }
 function inspect() { if (V) { V.t = 0; V.play = true; V.ox = 0; V.oy = 0; } }
 $('#vinspect').onclick = inspect;
-function closeViewer() { cancelAnimationFrame(raf); V = null; $('#viewer').hidden = true; }
+function closeViewer() { cancelAnimationFrame(raf); V = null; $('#vvideo').innerHTML = ''; $('#viewer').hidden = true; }
 $('#vclose').onclick = closeViewer;
 // Zanim zbiorą się ceny ze Steam: od razu pokazujemy katalog skinów, a ceny próbujemy dociągnąć na żywo ze Skinport
 async function loadCatalog() {
@@ -262,3 +278,5 @@ $('#grid').addEventListener('pointermove', e => {
   c.style.setProperty('--mx', (e.clientX - r.left) / r.width * 100 + '%'); c.style.setProperty('--my', (e.clientY - r.top) / r.height * 100 + '%');
 });
 $('#grid').addEventListener('pointerleave', () => document.querySelectorAll('.card').forEach(c => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); }), true);
+
+const setHH = () => document.documentElement.style.setProperty('--hh', $('.top').offsetHeight + 'px'); setHH(); addEventListener('resize', setHH);
