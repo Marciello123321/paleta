@@ -3,6 +3,7 @@ on:
   schedule: [{ cron: '23 */3 * * *' }]
   workflow_dispatch:
   push:
+    branches: [claude/mobile-messaging-app-yi46i9]
     paths: ['scripts/**', '.github/workflows/update-prices.yml']
 permissions: { contents: write }
 concurrency: { group: prices, cancel-in-progress: true }
