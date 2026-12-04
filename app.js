@@ -89,7 +89,7 @@ function card(x, n) {
     <div class="img">${fx(T)}${img(x)}</div>
     <div class="weapon">${esc(x.weapon || (CATS.find(c => c[1] === x.k) || [''])[0].replace(/^\S+ /, ''))}</div><div class="skin">${esc(x.skin)}</div>
     <div class="tags">${tags}</div>${wear}
-    <div class="price">${x.p == null ? '<strong class="na">sprawdź cenę</strong>' : `<strong>${money(x.p).replace(' zł', '')}<small> zł</small></strong>`}<span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
+    <div class="price">${x.p == null ? '<strong class="na">sprawdź cenę</strong>' : `<strong>${x.est ? '<i class="est">≈</i>' : ''}${money(x.p).replace(' zł', '')}<small> zł</small></strong>`}<span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
 }
 const img = x => x.img ? `<img loading="lazy" src="${x.img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'🔫'}))">` : '<div class="ph">🔫</div>';
 
@@ -108,7 +108,7 @@ function showModal(h) {
   $('#modalBody').innerHTML = `<div class="t-${T}" style="--c:${theme(x)};--t:${theme(x)}"><div class="big">${fx(T)}${img(x)}</div>
     <div class="weapon">${esc(x.weapon)}</div><h2>${esc((x.star ? '★ ' : '') + (x.stt ? 'StatTrak™ ' : '') + (x.sv ? 'Souvenir ' : '') + x.skin)}</h2>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b style="color:var(--text)">${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
-    <div class="stats"><div class="stat"><small>Cena rynkowa</small><b>${money(x.p)}</b></div><div class="stat"><small>Najtańsza oferta</small><b>${x.m ? money(x.m) : '—'}</b></div><div class="stat"><small>Ofert</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
+    <div class="stats"><div class="stat"><small>${x.est ? 'Szacowana cena' : 'Cena rynkowa'}</small><b>${x.est ? '≈ ' : ''}${money(x.p)}</b></div><div class="stat"><small>Najtańsza oferta</small><b>${x.est ? '—' : x.m ? money(x.m) : '—'}</b></div><div class="stat"><small>Ofert</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
     ${x.k === 'knife' || x.k === 'gloves' ? `<button class="btn anim" id="animBtn">▶ Zobacz animację</button>` : ''}
     ${variants}<a class="btn" target="_blank" rel="noopener" href="${url}">Kup / zobacz na Steam</a></div>`;
   $('#modal').hidden = false;
@@ -250,6 +250,26 @@ function setView(v) {
 }
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { setView(b.dataset.v); scrollTo({ top: 0 }); } };
 
+
+// Poprawka absurdalnych cen: pojedyncze oferty potrafią mieć kosmiczną cenę. Porównujemy z tym samym skinem bez StatTrak/Souvenir
+// i z innymi stanami tego samego skina; gdy cena odstaje wielokrotnie, pokazujemy szacunek (≈).
+function fixPrices(all) {
+  const key = x => x.base + '|' + x.wear, plain = new Map(), byVariant = new Map();
+  for (const x of all) if (x.p) {
+    if (!x.stt && !x.sv && x.wear >= 0) plain.set(key(x), x);
+    if (x.wear >= 0) { const v = (x.stt ? 'S' : x.sv ? 'V' : 'N') + x.base; (byVariant.get(v) || byVariant.set(v, []).get(v)).push(x); }
+  }
+  for (const x of all) {
+    if (!x.p || x.wear < 0) continue;
+    const b = plain.get(key(x));
+    if ((x.stt || x.sv) && b && x.p > b.p * 4) { x.p = Math.round(b.p * (x.stt ? 1.8 : 2.5) * 100) / 100; x.est = 1; continue; }
+    if (x.q < 3) {
+      const sib = (byVariant.get((x.stt ? 'S' : x.sv ? 'V' : 'N') + x.base) || []).filter(o => o !== x && o.q >= 3 && !o.est);
+      if (sib.length) { const mx = Math.max(...sib.map(o => o.p)); if (x.p > mx * 6) { x.p = Math.round(mx * 1.6 * 100) / 100; x.est = 1; } }
+    }
+  }
+}
+
 async function init() {
   renderFilters();
   $('#grid').innerHTML = '<div class="skel"></div>'.repeat(8);
@@ -258,7 +278,7 @@ async function init() {
     if (!r.ok) throw 0;
     const j = await r.json();
     if (!j.items || !j.items.length) throw new Error('empty');
-    st.all = j.items.map(parse); st.updated = j.updated; st.source = j.source;
+    st.all = j.items.map(parse); fixPrices(st.all); st.updated = j.updated; st.source = j.source;
     apply(); if (cmb.view === 'combo') renderCombo();
   } catch (e) {
     try { await loadCatalog(); return; } catch (e2) { }

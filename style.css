@@ -277,3 +277,4 @@ body::before{background:radial-gradient(900px 520px at 50% -8%,color-mix(in srgb
 .top,.hero,.tabs{animation:up .6s both}.hero{animation-delay:.05s}.tabs{animation-delay:.1s}
 .tabs button.on{background:linear-gradient(135deg,#6d4dff,#c04bff 60%,#ff4dbb)}
 @media(max-width:800px){.price{flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px}.price strong{font-size:18px}.card .img{height:116px}.card img{max-height:104px}.heart{top:40px;width:30px;height:30px;font-size:15px}}
+.est{font-style:normal;color:#ffc06e;margin-right:2px}
