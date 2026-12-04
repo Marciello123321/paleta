@@ -1,4 +1,6 @@
 const $ = s => document.querySelector(s);
+// Adres serwera/proxy do Steam. Puste = ten sam adres co strona. Można ustawić np. localStorage.api='https://moj-worker.workers.dev'
+const API = (localStorage.api || '').replace(/\/$/, '');
 const CATS = [
   ['Wszystko', {}], ['🔪 Noże', { Type: 'CSGO_Type_Knife' }], ['🧤 Rękawiczki', { Type: 'Type_Hands' }],
   ['Karabiny', { Type: 'CSGO_Type_Rifle' }], ['Pistolety', { Type: 'CSGO_Type_Pistol' }], ['SMG', { Type: 'CSGO_Type_SMG' }],
@@ -31,6 +33,8 @@ $('#sort').onchange = e => { st.sort = e.target.value; load(true); };
 $('#minP').oninput = $('#maxP').oninput = () => render();
 $('#reset').onclick = () => { Object.assign(st, { cat: 0, wear: new Set(), qual: 0, rar: new Set(), q: '' }); $('#q').value = ''; $('#minP').value = $('#maxP').value = ''; renderFilters(); load(true); };
 $('#moreBtn').onclick = () => load(false);
+$('#filterBtn').onclick = () => $('#filters').classList.add('open');
+$('#closeF').onclick = () => $('#filters').classList.remove('open');
 $('#closeModal').onclick = () => $('#modal').hidden = true;
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
 addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; });
@@ -52,7 +56,7 @@ async function load(reset) {
   if (reset) { st.start = 0; st.items = []; $('#grid').innerHTML = '<div class="skel"></div>'.repeat(8); setStatus('Wczytuję z rynku Steam…'); $('#moreBtn').hidden = true; }
   $('#moreBtn').disabled = true;
   try {
-    const r = await fetch('/api/search?' + buildQuery(st.start));
+    const r = await fetch(API + '/api/search?' + buildQuery(st.start));
     const j = await r.json();
     if (!r.ok || j.error || !j.results) throw new Error(j.error || 'Brak danych');
     if (token !== st.token) return;
@@ -115,7 +119,7 @@ $('#grid').onclick = async e => {
   $('#modal').hidden = false;
   if (st.demo) { $('#med').textContent = $('#vol').textContent = '–'; return; }
   try {
-    const j = await (await fetch('/api/price?name=' + encodeURIComponent(x.hash))).json();
+    const j = await (await fetch(API + '/api/price?name=' + encodeURIComponent(x.hash))).json();
     $('#med').textContent = j.median_price || '–'; $('#vol').textContent = j.volume || '–';
   } catch { $('#med').textContent = $('#vol').textContent = '–'; }
 };
@@ -143,3 +147,5 @@ function demoFilter() {
 }
 
 renderFilters(); load(true);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

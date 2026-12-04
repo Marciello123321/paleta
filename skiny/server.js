@@ -33,7 +33,7 @@ function searchUrl(q) {
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(obj)); };
   try {
     if (u.pathname === '/api/search') return json(200, await steam(searchUrl(u.searchParams)));
     if (u.pathname === '/api/price') {
