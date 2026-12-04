@@ -247,3 +247,33 @@ body::before{background:radial-gradient(900px 520px at 50% -8%,color-mix(in srgb
 @media(min-width:1540px){.cats{padding-left:calc((100vw - 1500px)/2 + 20px)}}
 .filters{top:calc(var(--hh,64px) + 66px)}
 .viewer[data-mode=video] .vbtns .btn.sec{flex:1}.viewer[data-mode=video] .vinfo>span{display:none}
+
+/* ===== v15: czytelność + wygląd ===== */
+:root{color-scheme:dark}
+.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:16px}
+.t-legend .skin,.card .skin{background:none!important;-webkit-background-clip:initial;background-clip:initial;color:color-mix(in srgb,var(--t) 28%,#ffffff)!important;text-shadow:0 0 18px color-mix(in srgb,var(--t) 55%,transparent)}
+.sheet h2{background:none;color:color-mix(in srgb,var(--t) 25%,#fff);text-shadow:0 0 30px color-mix(in srgb,var(--t) 50%,transparent)}
+/* scena zdjęcia jak gablota */
+.card .img{height:150px;margin:6px -2px 10px;border-radius:14px;background:
+ radial-gradient(70% 60% at 50% 55%,color-mix(in srgb,var(--t) 30%,transparent),transparent 75%),
+ linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/16px 16px,
+ rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.05);overflow:hidden}
+.card img{max-height:132px}
+.heart{top:44px}
+.price{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.05);border-radius:12px;padding:10px 12px;margin-top:12px}
+.price strong{color:#6ef0ad;text-shadow:0 0 18px rgba(94,234,160,.35)}
+.wearbar{filter:saturate(1.3) brightness(1.1)}
+.wb{box-shadow:0 0 14px color-mix(in srgb,var(--w) 60%,transparent)}
+/* logo i wyszukiwarka */
+.brand .logo{animation:logo 6s ease-in-out infinite}
+@keyframes logo{50%{box-shadow:0 4px 24px rgba(255,77,109,.7);transform:rotate(8deg)}}
+.search:focus-within{box-shadow:0 0 0 4px rgba(255,138,43,.15),0 0 40px rgba(255,138,43,.25)}
+/* liczby w nagłówku */
+.hstats div{position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02))}
+.hstats b{background:linear-gradient(90deg,#fff,var(--amb,#ff8a2b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hstats div::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.08) 50%,transparent 60%);transform:translateX(-100%);animation:sweep 5s ease-in-out infinite}
+@keyframes sweep{60%,100%{transform:translateX(100%)}}
+/* wejście strony */
+.top,.hero,.tabs{animation:up .6s both}.hero{animation-delay:.05s}.tabs{animation-delay:.1s}
+.tabs button.on{background:linear-gradient(135deg,#6d4dff,#c04bff 60%,#ff4dbb)}
+@media(max-width:800px){.price{flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px}.price strong{font-size:18px}.card .img{height:116px}.card img{max-height:104px}.heart{top:40px;width:30px;height:30px;font-size:15px}}

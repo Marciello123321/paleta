@@ -18,7 +18,7 @@ function parse(r) {
   return {
     h, base: base.replace('StatTrak™ ', '').replace('Souvenir ', ''), weapon: rest.length ? w : '', skin: rest.length ? rest.join(' | ') : w,
     wear: wm ? WEARS.findIndex(x => x[0] === wm[1]) : -1, star: base.startsWith('★'), stt: base.includes('StatTrak™'), sv: base.startsWith('Souvenir '),
-    p: r.p, q: r.q, k: r.k, rank: r.r, color: r.c || '#8a96a8', rar: RARS.findIndex(x => x[1] === col),
+    p: r.p, m: r.m, q: r.q, k: r.k, rank: r.r, color: r.c || '#8a96a8', rar: RARS.findIndex(x => x[1] === col),
     img: r.u || (r.i ? `https://community.fastly.steamstatic.com/economy/image/${r.i}/360fx360f` : ''), search: h.toLowerCase()
   };
 }
@@ -69,7 +69,7 @@ function draw() {
   $('#status').className = 'status';
   const priced = st.all.filter(x => x.p != null);
   $('#heroStats').innerHTML = `<div><b>${st.all.length.toLocaleString('pl-PL')}</b><span>skinów</span></div><div><b>${priced.length.toLocaleString('pl-PL')}</b><span>z ceną</span></div><div><b>${st.updated ? ago(st.updated) : '—'}</b><span>aktualizacja</span></div>`;
-  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny: <b>${st.source === 'steam' ? 'rynek Steam' : 'Skinport (rynek Steam dochodzi)'}</b>` : st.live ? ' · ceny na żywo (Skinport)' : ' · ceny w przygotowaniu');
+  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny rynkowe: <b>${st.source === 'steam' ? 'Steam' : 'Skinport'}</b>` : st.live ? ' · ceny na żywo (Skinport)' : ' · ceny w przygotowaniu');
   $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map((x, n) => card(x, n)).join('') : '<div class="empty">😕 Nic nie znalazłem.<br>Zmień filtry albo szukaną frazę.</div>';
   $('#moreBtn').hidden = st.shown >= n;
 }
@@ -108,7 +108,7 @@ function showModal(h) {
   $('#modalBody').innerHTML = `<div class="t-${T}" style="--c:${theme(x)};--t:${theme(x)}"><div class="big">${fx(T)}${img(x)}</div>
     <div class="weapon">${esc(x.weapon)}</div><h2>${esc((x.star ? '★ ' : '') + (x.stt ? 'StatTrak™ ' : '') + (x.sv ? 'Souvenir ' : '') + x.skin)}</h2>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b style="color:var(--text)">${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
-    <div class="stats"><div class="stat"><small>Cena od</small><b>${money(x.p)}</b></div><div class="stat"><small>Ofert na rynku</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
+    <div class="stats"><div class="stat"><small>Cena rynkowa</small><b>${money(x.p)}</b></div><div class="stat"><small>Najtańsza oferta</small><b>${x.m ? money(x.m) : '—'}</b></div><div class="stat"><small>Ofert</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
     ${x.k === 'knife' || x.k === 'gloves' ? `<button class="btn anim" id="animBtn">▶ Zobacz animację</button>` : ''}
     ${variants}<a class="btn" target="_blank" rel="noopener" href="${url}">Kup / zobacz na Steam</a></div>`;
   $('#modal').hidden = false;
