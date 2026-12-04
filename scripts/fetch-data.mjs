@@ -9,7 +9,7 @@ async function getJson(url, tries = 5) {
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en', 'Accept-Encoding': 'gzip, deflate, br' } });
-      if (r.status === 429) { console.log('429, czekam...'); await sleep(45000 + i * 20000); continue; }
+      if (r.status === 429) { console.log('429, czekam...'); if (tries === 5) { await sleep(30000 + i * 15000); continue; } }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.json();
     } catch (e) { console.log('błąd', e.message, url.slice(0, 90)); await sleep(5000 * (i + 1)); }
@@ -22,11 +22,12 @@ async function usdToPln() {
   return j?.rates?.PLN || 3.7;
 }
 
+const T0 = Date.now(), DEADLINE = 24 * 60 * 1000; // po 24 min bierzemy to, co już mamy
 async function fromSteam() {
   const items = new Map(); let fx = null;
   for (const [k, [tag, cap]] of Object.entries(CATS)) {
     let start = 0, total = Infinity, fails = 0;
-    while (start < Math.min(total, cap)) {
+    while (start < Math.min(total, cap) && Date.now() - T0 < DEADLINE) {
       const p = new URLSearchParams({ appid: '730', norender: '1', count: '100', start: String(start), currency: '6', l: 'english', cc: 'pl', sort_column: 'popular', sort_dir: 'desc', query: '' });
       p.append('category_730_Type[]', tag);
       const j = await getJson('https://steamcommunity.com/market/search/render/?' + p);

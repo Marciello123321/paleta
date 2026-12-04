@@ -52,6 +52,7 @@ $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = t
 addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; });
 
 function apply() {
+  if (!st.all.length) return;
   const cat = CATS[st.cat][1], min = parseFloat($('#minP').value), max = parseFloat($('#maxP').value), words = st.q.split(/\s+/).filter(Boolean);
   let a = st.all.filter(x =>
     (!cat || x.k === cat) && (!st.wear.size || st.wear.has(x.wear)) &&
