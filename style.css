@@ -18,7 +18,7 @@ button{cursor:pointer}
 body[data-view=skins] .combo-only,body[data-view=combo] .skins-only{display:none!important}
 
 /* górny pasek */
-.top{position:sticky;top:0;z-index:30;background:rgba(0,0,0,.86);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{position:sticky;top:0;z-index:30;background:#000;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .bar{display:flex;align-items:center;gap:10px;max-width:1400px;margin:auto;padding:10px 16px 0}
 .bar+.bar{padding-top:10px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.4px;flex:1}
