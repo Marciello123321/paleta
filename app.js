@@ -52,6 +52,7 @@ $('#closeModal').onclick = () => $('#modal').hidden = true;
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else $('#modal').hidden = true; } if ((e.key === 'f' || e.key === 'F') && !$('#viewer').hidden) inspect(); });
 
+const rk = x => (x.k === 'knife' || x.k === 'gloves') ? 6 : x.rar;
 function apply() {
   if (!st.all.length) return;
   const cat = CATS[st.cat][1], min = parseFloat($('#minP').value), max = parseFloat($('#maxP').value), words = st.q.split(/\s+/).filter(Boolean);
@@ -59,8 +60,8 @@ function apply() {
     (!cat || (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) && (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
     (!st.rar.size || st.rar.has(x.rar)) && !(min >= 0 && !(x.p >= min)) && !(max >= 0 && !(x.p <= max)) && words.every(w => x.search.includes(w)));
-  const cmp = { pop: (x, y) => x.rank - y.rank || y.q - x.q, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
-  st.list = a.sort(cmp); st.shown = PAGE; draw();
+  const cmp = { pop: (x, y) => rk(y) - rk(x) || y.p - x.p, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
+  st.list = a.sort(cmp); st.shown = PAGE; document.body.style.setProperty('--amb', AMB[cat] || '#ff8a2b'); draw();
 }
 
 function draw() {
@@ -73,14 +74,19 @@ function draw() {
   $('#moreBtn').hidden = st.shown >= n;
 }
 
+const AMB = { knife: '#ffd24a', gloves: '#c084fc', rifle: '#ef4444', pistol: '#3b82f6', smg: '#34d399', shotgun: '#fb923c', mg: '#94a3b8', sticker: '#f472b6', case: '#38bdf8', agent: '#2dd4bf', fav: '#ff4d6d' };
+const theme = x => { const f = famOf(x); const fam = f && FAMS.find(z => z[0] === f); return fam ? fam[2] : (x.color || '#8794a8'); };
+const tier = x => (x.k === 'knife' || x.k === 'gloves') ? 'legend' : x.rar >= 5 ? 'epic' : x.rar === 4 ? 'rare' : 'base';
+const fx = t => t === 'legend' ? '<div class="rays"></div><i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i><i class="sp s4"></i>' : t === 'epic' ? '<div class="rays soft"></div><i class="sp s1"></i><i class="sp s3"></i>' : '';
 function card(x, n) {
   const tags = (x.star ? '<span class="tag star">★</span>' : '') + (x.stt ? '<span class="tag st">StatTrak™</span>' : '') + (x.sv ? '<span class="tag sv">Souvenir</span>' : '');
   const wear = x.wear >= 0 ? `<div class="wear"><div class="wearbar"><b style="left:${WEAR_POS[x.wear]}%"></b></div><div class="wearlbl"><span>${WEARS[x.wear][3]}</span><span>${WEARS[x.wear][1]}</span></div></div>` : '';
   const rar = x.rar >= 0 ? `<span class="rar" style="color:${x.color}">${RARS[x.rar][0]}</span>` : '';
   const wb = x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : '';
-  return `<div class="card" style="--c:${x.color};--d:${Math.min(n % PAGE, 20) * 25}ms" data-h="${esc(x.h)}">
+  const T = tier(x);
+  return `<div class="card t-${T}" style="--c:${x.color};--t:${theme(x)};--d:${Math.min(n % PAGE, 20) * 25}ms;--b:${(n * 37) % 100}" data-h="${esc(x.h)}">
     <div class="top2">${rar}${wb}</div><button class="heart ${FAV.has(x.h) ? 'on' : ''}" data-fav="${esc(x.h)}" aria-label="Ulubione">${FAV.has(x.h) ? '♥' : '♡'}</button>
-    <div class="img">${img(x)}</div>
+    <div class="img">${fx(T)}${img(x)}</div>
     <div class="weapon">${esc(x.weapon || (CATS.find(c => c[1] === x.k) || [''])[0].replace(/^\S+ /, ''))}</div><div class="skin">${esc(x.skin)}</div>
     <div class="tags">${tags}</div>${wear}
     <div class="price">${x.p == null ? '<strong class="na">sprawdź cenę</strong>' : `<strong>${money(x.p).replace(' zł', '')}<small> zł</small></strong>`}<span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
@@ -98,7 +104,8 @@ function showModal(h) {
   const same = st.all.filter(i => i.base === x.base && i.stt === x.stt && i.sv === x.sv && i.wear >= 0).sort((a, b) => a.wear - b.wear);
   const url = 'https://steamcommunity.com/market/listings/730/' + encodeURIComponent(x.h);
   const variants = same.length > 1 ? `<h3 class="vh">Wszystkie stany tego skina</h3><div class="vars">${same.map(v => `<button class="var ${v.h === x.h ? 'cur' : ''}" data-h="${esc(v.h)}"><i style="background:${WEARS[v.wear][2]}"></i><span>${WEARS[v.wear][0]}</span><b>${money(v.p)}</b></button>`).join('')}</div>` : '';
-  $('#modalBody').innerHTML = `<div style="--c:${x.color}"><div class="big">${img(x)}</div>
+  const T = tier(x);
+  $('#modalBody').innerHTML = `<div class="t-${T}" style="--c:${theme(x)};--t:${theme(x)}"><div class="big">${fx(T)}${img(x)}</div>
     <div class="weapon">${esc(x.weapon)}</div><h2>${esc((x.star ? '★ ' : '') + (x.stt ? 'StatTrak™ ' : '') + (x.sv ? 'Souvenir ' : '') + x.skin)}</h2>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b style="color:var(--text)">${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
     <div class="stats"><div class="stat"><small>Cena od</small><b>${money(x.p)}</b></div><div class="stat"><small>Ofert na rynku</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
@@ -246,3 +253,12 @@ async function init() {
 }
 init();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); }
+
+// lekkie przechylanie kart za kursorem (komputer)
+$('#grid').addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const c = e.target.closest('.card'); if (!c) return; const r = c.getBoundingClientRect();
+  c.style.setProperty('--rx', ((e.clientY - r.top) / r.height - .5) * -9 + 'deg'); c.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 9 + 'deg');
+  c.style.setProperty('--mx', (e.clientX - r.left) / r.width * 100 + '%'); c.style.setProperty('--my', (e.clientY - r.top) / r.height * 100 + '%');
+});
+$('#grid').addEventListener('pointerleave', () => document.querySelectorAll('.card').forEach(c => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); }), true);
