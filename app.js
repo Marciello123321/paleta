@@ -3,7 +3,8 @@
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
-const CATS = [['Wszystko', null], ['Noże', 'knife'], ['Rękawiczki', 'gloves'], ['Karabiny', 'rifle'], ['Pistolety', 'pistol'], ['SMG', 'smg'], ['Strzelby', 'shotgun'], ['Ciężkie', 'mg'], ['Naklejki', 'sticker'], ['Skrzynki', 'case'], ['Agenci', 'agent'], ['♥ Ulubione', 'fav']];
+const CATS = [['Wszystko', null, 'all'], ['Noże', 'knife', 'knife'], ['Rękawiczki', 'gloves', 'gloves'], ['Karabiny', 'rifle', 'rifle'], ['Pistolety', 'pistol', 'pistol'], ['SMG', 'smg', 'smg'], ['Strzelby', 'shotgun', 'shotgun'], ['Ciężkie', 'mg', 'mg'], ['Naklejki', 'sticker', 'sticker'], ['Skrzynki', 'case', 'case'], ['Agenci', 'agent', 'agent'], ['Ulubione', 'fav', 'heart']];
+const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const CAT_NAME = { knife: 'Nóż', gloves: 'Rękawiczki', rifle: 'Karabin', pistol: 'Pistolet', smg: 'SMG', shotgun: 'Strzelba', mg: 'Karabin maszynowy', sticker: 'Naklejka', case: 'Skrzynka', agent: 'Agent' };
 const WEARS = [['Factory New', 'FN', '#4ade80', 'Prosto z fabryki'], ['Minimal Wear', 'MW', '#a3e635', 'Lekko znoszone'], ['Field-Tested', 'FT', '#facc15', 'Po terenie'], ['Well-Worn', 'WW', '#fb923c', 'Znoszone'], ['Battle-Scarred', 'BS', '#ef4444', 'Zniszczone']];
 const WEAR_POS = [3.5, 11, 26, 41.5, 72];
@@ -21,6 +22,12 @@ const num = n => (n || 0).toLocaleString('pl-PL');
 const money = p => p == null ? '—' : p.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
 const ofert = n => num(n) + (n === 1 ? ' oferta' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? ' oferty' : ' ofert');
 const toggle = (set, v) => set.has(v) ? set.delete(v) : set.add(v);
+let toastT;
+function toast(t) {
+  let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.append(el); }
+  el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1600);
+}
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 function ago(iso) {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -91,7 +98,7 @@ addEventListener('popstate', () => { const o = overlays.pop(); if (o) o.close();
 // ---------- filtry ----------
 function chips(el, list, on, label) { el.innerHTML = list.map((x, i) => `<button class="chip${on(i) ? ' on' : ''}" data-i="${i}">${label(x)}</button>`).join(''); }
 function renderFilters() {
-  $('#cats').innerHTML = CATS.map((c, i) => `<button class="${i === st.cat ? 'on' : ''}" data-i="${i}">${c[0]}</button>`).join('');
+  $('#cats').innerHTML = CATS.map((c, i) => `<button class="${i === st.cat ? 'on' : ''}" data-i="${i}">${icon(c[2])}${c[0]}</button>`).join('');
   chips($('#wearChips'), WEARS, i => st.wear.has(i), w => `<i style="background:${w[2]}"></i>${w[1]} · ${w[3]}`);
   chips($('#qualChips'), QUALS, i => st.qual === i, q => q);
   chips($('#rarChips'), RARS, i => st.rar.has(i), r => `<i style="background:${r[1]}"></i>${r[0]}`);
@@ -142,7 +149,7 @@ function draw() {
   const n = st.list.length;
   $('#status').innerHTML = `<b>${num(n)}</b> ${n === 1 ? 'skin' : 'skinów'}` + (st.updated ? ` · ceny z ${st.source === 'steam' ? 'Steam' : 'Skinport'}, ${ago(st.updated)}` : '');
   $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map(card).join('')
-    : `<div class="empty"><h3>Nic nie znalazłem</h3>${CATS[st.cat][1] === 'fav' ? 'Dotknij ♡ na skinie, żeby dodać go do ulubionych.' : 'Zmień filtry albo szukaną frazę.'}</div>`;
+    : `<div class="empty"><h3>Nic nie znalazłem</h3>${CATS[st.cat][1] === 'fav' ? 'Dotknij serduszka na skinie, żeby dodać go do ulubionych.' : 'Zmień filtry albo szukaną frazę.'}</div>`;
 }
 function more() {
   if (st.shown >= st.list.length) return;
@@ -157,7 +164,7 @@ function card(x, i) {
   const wear = x.wear >= 0 ? `<div class="wear"><div class="wearbar"><b style="left:${WEAR_POS[x.wear]}%"></b></div><div class="wearlbl">${WEARS[x.wear][3]}</div></div>` : '';
   return `<article class="card" style="--c:${x.color};--d:${(i % PAGE) < 16 ? (i % PAGE) * 20 : 0}ms" data-h="${esc(x.h)}">
     <div class="chead"><span class="rar" style="color:${x.color}">${x.rar >= 0 ? RARS[x.rar][0] : x.star ? '★ Ekstremalnie rzadki' : ''}</span>${x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : ''}</div>
-    <button class="heart${fav ? ' on' : ''}" data-fav aria-label="Ulubione">${fav ? '♥' : '♡'}</button>
+    <button class="heart${fav ? ' on' : ''}" data-fav aria-label="Ulubione">${icon('heart')}</button>
     <div class="pic">${img(x)}</div>
     <div class="weapon">${esc(x.weapon || CAT_NAME[x.k] || '')}</div>
     <div class="skin">${esc(x.skin)}</div>
@@ -170,7 +177,8 @@ $('#grid').addEventListener('click', e => {
   const h = c.dataset.h, heart = e.target.closest('[data-fav]');
   if (heart) {
     toggle(FAV, h); localStorage.fav = JSON.stringify([...FAV]);
-    heart.classList.toggle('on', FAV.has(h)); heart.textContent = FAV.has(h) ? '♥' : '♡';
+    heart.classList.toggle('on', FAV.has(h)); heart.classList.remove('pop'); void heart.offsetWidth; heart.classList.add('pop');
+    toast(FAV.has(h) ? 'Dodano do ulubionych' : 'Usunięto z ulubionych');
     if (CATS[st.cat][1] === 'fav') apply();
     return;
   }
@@ -194,8 +202,8 @@ function showModal(h) {
     </div>
     ${x.phases ? `<div class="vh">Fazy / warianty (${x.phases.length})</div><div class="vars">${x.phases.map(f => `<div class="var"><i style="background:${x.color}"></i><span>${esc(f.name)} · ${ofert(f.q)}</span><b>${f.est ? '≈ ' : ''}${money(f.p)}</b></div>`).join('')}</div>` : ''}
     ${same.length > 1 ? `<div class="vh">Wszystkie stany</div><div class="vars">${same.map(v => `<button class="var${v.h === x.h ? ' cur' : ''}" data-h="${esc(v.h)}"><i style="background:${WEARS[v.wear][2]}"></i><span>${WEARS[v.wear][0]}</span><b>${v.from ? 'od ' : ''}${v.est ? '≈ ' : ''}${money(v.p)}</b></button>`).join('')}</div>` : ''}
-    ${x.k === 'knife' || x.k === 'gloves' ? '<button class="btn acc" id="animBtn">▶ Zobacz inspect</button>' : ''}
-    <a class="btn ghost" target="_blank" rel="noopener" href="https://steamcommunity.com/market/listings/730/${encodeURIComponent(x.h)}">Zobacz na rynku Steam</a>`;
+    ${x.k === 'knife' || x.k === 'gloves' ? `<button class="btn acc" id="animBtn">${icon('play')}Zobacz inspect</button>` : ''}
+    <a class="btn ghost" target="_blank" rel="noopener" href="https://steamcommunity.com/market/listings/730/${encodeURIComponent(x.h)}">${icon('steam')}Zobacz na rynku Steam</a>`;
   $('.sheet').scrollTop = 0;
   if ($('#modal').hidden) { $('#modal').hidden = false; openOverlay('modal', () => { $('#modal').hidden = true; }); }
   const ab = $('#animBtn'); if (ab) ab.onclick = () => openViewer(x);
