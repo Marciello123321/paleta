@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07090d">
+<meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark only">
 <meta name="darkreader-lock">
 <link rel="manifest" href="manifest.json">
@@ -11,81 +11,95 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Skiny CS2 – czytelny rynek Steam</title>
-<link rel="stylesheet" href="style.css?v=17">
+<title>Skiny CS2 – ceny skinów</title>
+<link rel="stylesheet" href="style.css?v=20">
 </head>
-<body>
-<header class="top">
-  <div class="brand"><span class="logo">◆</span> Skiny<span class="dim">CS2</span></div>
-  <form id="searchForm" class="search" autocomplete="off">
-    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4"/></svg>
-    <input id="q" type="search" placeholder="Szukaj: AK-47 Redline, Karambit, Sport Gloves…">
-  </form>
-  <button id="filterBtn" class="fbtn" type="button">⚙ Filtry</button>
-  <select id="sort" title="Sortowanie">
-    <option value="pop">Najciekawsze</option>
-    <option value="asc">Cena: rosnąco</option>
-    <option value="desc">Cena: malejąco</option>
-    <option value="name">Nazwa A–Z</option>
-    <option value="qty">Najwięcej ofert</option>
-  </select>
+<body data-view="skins">
+
+<header class="top" id="top">
+  <div class="bar">
+    <div class="brand"><span class="logo">◆</span>Skiny</div>
+    <nav class="tabs" id="tabs">
+      <button class="on" data-v="skins">Skiny</button>
+      <button data-v="combo">Combo</button>
+    </nav>
+  </div>
+  <div class="bar skins-only">
+    <form id="searchForm" class="search" autocomplete="off" role="search">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4"/></svg>
+      <input id="q" type="search" placeholder="Szukaj skina, np. Karambit Fade" enterkeyhint="search">
+    </form>
+    <button id="filterBtn" class="iconbtn" type="button" aria-label="Filtry">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4"/></svg>
+      <span class="dot" id="filterDot" hidden></span>
+    </button>
+  </div>
+  <nav class="cats skins-only" id="cats"></nav>
 </header>
 
-<section class="hero">
-  <h1>Rynek skinów <em>CS2</em></h1>
-  <p>Noże, rękawiczki, karabiny i reszta – z ceną w złotówkach, stanem i rzadkością. Wszystko w jednym miejscu.</p>
-  <div class="hstats" id="heroStats"></div>
-</section>
-<div class="tabs"><button class="on" data-v="skins">🛒 Skiny</button><button data-v="combo">✨ Combo</button></div>
-<section class="combopage" id="combopage">
-  <div class="cpanel">
-    <h2>Zbuduj combo</h2>
-    <p class="dim2">Wpisz budżet i kolor, a ja dobiorę nóż i rękawiczki, które do siebie pasują.</p>
-    <h3>Kolor zestawu</h3><div class="chips" id="comboChips"></div>
-    <h3>Budżet: <b id="budgetVal">5 000 zł</b></h3>
-    <input type="range" id="budget" min="0" max="1000" value="540"><div class="range" style="margin-top:6px"><input type="number" id="budgetNum" min="100" step="100" placeholder="albo wpisz kwotę w zł"></div>
-    <button class="chk" id="rifleChk" type="button"><i></i> Dodaj jeszcze karabin w tym kolorze</button>
-    <div class="cinfo" id="comboInfo"></div>
-  </div>
-  <div class="combolist" id="comboList"></div>
-</section>
-<nav class="cats" id="cats"></nav>
-
-<div class="layout">
-  <aside class="filters" id="filters">
-    <button class="ghost closef" id="closeF" type="button">Gotowe</button>
-    <h3>Stan <small>(wear)</small></h3>
+<div class="layout skins-only">
+  <aside class="filters" id="filters" aria-label="Filtry">
+    <div class="fhead"><b>Filtry</b><button class="link" id="reset" type="button">Wyczyść</button></div>
+    <h3>Sortuj</h3>
+    <select id="sort">
+      <option value="pop">Najciekawsze</option>
+      <option value="asc">Cena: od najniższej</option>
+      <option value="desc">Cena: od najwyższej</option>
+      <option value="qty">Najwięcej ofert</option>
+      <option value="name">Nazwa A–Z</option>
+    </select>
+    <h3>Stan</h3>
     <div class="chips" id="wearChips"></div>
     <h3>Rodzaj</h3>
     <div class="chips" id="qualChips"></div>
     <h3>Rzadkość</h3>
     <div class="chips" id="rarChips"></div>
-    <h3>Cena <small>(zł)</small></h3>
-    <div class="range"><input id="minP" type="number" min="0" placeholder="od"><span>–</span><input id="maxP" type="number" min="0" placeholder="do"></div>
-    <button id="reset" class="ghost">Wyczyść filtry</button>
+    <h3>Cena (zł)</h3>
+    <div class="range"><input id="minP" type="number" inputmode="decimal" min="0" placeholder="od"><span>–</span><input id="maxP" type="number" inputmode="decimal" min="0" placeholder="do"></div>
+    <button class="btn full closef" id="closeF" type="button">Pokaż wyniki</button>
   </aside>
   <main>
     <div class="status" id="status"></div>
     <div class="grid" id="grid"></div>
-    <div class="more"><button id="moreBtn" hidden>Pokaż więcej</button></div>
+    <div id="sentinel"></div>
   </main>
 </div>
 
+<section class="combopage combo-only" id="combopage">
+  <div class="cpanel">
+    <h2>Combo</h2>
+    <p class="muted">Wybierz kolor i budżet – dobiorę nóż i rękawiczki, które do siebie pasują.</p>
+    <h3>Kolor</h3><div class="chips" id="comboChips"></div>
+    <h3>Budżet <b id="budgetVal">5 000 zł</b></h3>
+    <input type="range" id="budget" min="0" max="1000" value="540" aria-label="Budżet">
+    <input type="number" id="budgetNum" inputmode="numeric" min="100" step="100" placeholder="albo wpisz kwotę w zł">
+    <button class="chk" id="rifleChk" type="button"><i></i>Dodaj karabin w tym kolorze</button>
+    <p class="muted small" id="comboInfo"></p>
+  </div>
+  <div class="combolist" id="comboList"></div>
+</section>
+
 <div class="modal" id="modal" hidden>
-  <div class="sheet">
+  <div class="sheet" role="dialog" aria-modal="true">
     <button class="x" id="closeModal" aria-label="Zamknij">✕</button>
     <div id="modalBody"></div>
   </div>
 </div>
+
 <div class="viewer" id="viewer" hidden>
-  <button class="x" id="vclose" aria-label="Zamknij">✕</button>
-  <div class="vtop"><b id="vname"></b><span id="vsub"></span></div>
-  <div class="vtabs"><button data-m="video" class="on">🎬 Inspect z gry</button><button data-m="3d">🧊 Podgląd 3D</button></div>
+  <div class="vhead">
+    <div><b id="vname"></b><span id="vsub"></span></div>
+    <button class="x" id="vclose" aria-label="Zamknij">✕</button>
+  </div>
+  <div class="vtabs" id="vtabs"><button data-m="video" class="on">Inspect z gry</button><button data-m="3d">Podgląd 3D</button></div>
   <div class="vvideo" id="vvideo"></div>
-  <div class="vstage" id="vstage"><div class="vglow"></div><div class="vfloor"></div><div class="vscene"><div id="vobj"></div></div></div>
-  <div class="vinfo"><div class="vbtns"><button class="btn anim" id="vinspect">⟳ Inspect <kbd>F</kbd></button><a id="vyt" class="btn sec" target="_blank" rel="noopener">▶ YouTube</a></div>
-  <span>Przeciągnij palcem, żeby obracać · wciśnij F lub przycisk, żeby obejrzeć nóż jak w grze</span></div>
+  <div class="vstage" id="vstage"><div class="vscene"><div id="vobj"></div></div></div>
+  <div class="vfoot">
+    <button class="btn" id="vinspect">Inspect <kbd>F</kbd></button>
+    <a id="vyt" class="btn ghost" target="_blank" rel="noopener">YouTube</a>
+  </div>
 </div>
-<script src="app.js?v=17"></script>
+
+<script src="app.js?v=20"></script>
 </body>
 </html>

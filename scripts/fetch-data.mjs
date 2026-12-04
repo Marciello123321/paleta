@@ -45,7 +45,7 @@ async function quick() {
     // cena rynkowa (szacunek Skinport, bliski cenom ze Steam); najtańsza oferta bywa absurdalna przy pojedynczych sztukach
     const price = x.suggested_price || x.median_price || x.min_price || null;
     if (!m || !price) continue;
-    out.push({ h: x.market_hash_name, p: price, m: x.min_price || null, q: x.quantity || 0, ...iconOf(m.img), c: m.c, t: m.t, k: m.k, r: out.length });
+    out.push({ h: x.market_hash_name, p: price, m: x.min_price || null, q: x.quantity || 0, ...(x.version ? { v: x.version } : {}), ...iconOf(m.img), c: m.c, t: m.t, k: m.k, r: out.length });
   }
   console.log('Skinport:', sp.length, '-> z danymi:', out.length);
   return out;
