@@ -49,7 +49,7 @@ $('#filterBtn').onclick = () => $('#filters').classList.add('open');
 $('#closeF').onclick = () => $('#filters').classList.remove('open');
 $('#closeModal').onclick = () => $('#modal').hidden = true;
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
-addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else $('#modal').hidden = true; } });
 
 function apply() {
   if (!st.all.length) return;
@@ -97,9 +97,37 @@ function showModal(h) {
     <div class="weapon">${esc(x.weapon)}</div><h2>${esc((x.star ? '★ ' : '') + (x.stt ? 'StatTrak™ ' : '') + (x.sv ? 'Souvenir ' : '') + x.skin)}</h2>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b style="color:var(--text)">${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
     <div class="stats"><div class="stat"><small>Cena od</small><b>${money(x.p)}</b></div><div class="stat"><small>Ofert na rynku</small><b>${x.q.toLocaleString('pl-PL')}</b></div></div>
+    ${x.k === 'knife' || x.k === 'gloves' ? `<button class="btn anim" id="animBtn">▶ Zobacz animację</button>` : ''}
     ${variants}<a class="btn" target="_blank" rel="noopener" href="${url}">Kup / zobacz na Steam</a></div>`;
   $('#modal').hidden = false;
+  const ab = $('#animBtn'); if (ab) ab.onclick = () => openViewer(x);
 }
+
+// --- podgląd 3D: obracany nóż (zdjęcie ze Steam; to nie model z gry) ---
+let raf = 0;
+function openViewer(x) {
+  const v = $('#viewer'), im = $('#vimg'); v.hidden = false;
+  $('#vname').textContent = (x.star ? '★ ' : '') + x.weapon + ' | ' + x.skin + (x.wear >= 0 ? ' (' + WEARS[x.wear][0] + ')' : '');
+  $('#vyt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('CS2 ' + x.base + ' inspect');
+  v.style.setProperty('--c', x.color);
+  im.src = x.img.replace('360fx360f', '720fx720f');
+  let ang = 20, vel = 1.4, drag = false, lx = 0, t = 0;
+  cancelAnimationFrame(raf);
+  const tick = () => {
+    if (!drag) vel += (1.4 - vel) * 0.03; ang += vel; t += 0.02;
+    const c = Math.abs(Math.cos(ang * Math.PI / 180));
+    im.style.transform = `perspective(900px) rotateX(${Math.sin(t) * 8}deg) rotateY(${ang}deg) rotateZ(${-8 + Math.sin(t * .7) * 4}deg) translateY(${Math.sin(t) * 6}px)`;
+    im.style.filter = `brightness(${.65 + c * .45}) drop-shadow(0 ${20 - c * 8}px 24px #000c)`;
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  const st0 = $('#vstage');
+  st0.onpointerdown = e => { drag = true; lx = e.clientX; st0.setPointerCapture(e.pointerId); };
+  st0.onpointermove = e => { if (drag) { vel = (e.clientX - lx) * .6; lx = e.clientX; } };
+  st0.onpointerup = st0.onpointercancel = () => { drag = false; };
+}
+function closeViewer() { cancelAnimationFrame(raf); $('#viewer').hidden = true; }
+$('#vclose').onclick = closeViewer;
 // Zanim zbiorą się ceny ze Steam: od razu pokazujemy katalog skinów, a ceny próbujemy dociągnąć na żywo ze Skinport
 async function loadCatalog() {
   const r = await fetch('data/catalog.json'); if (!r.ok) throw 0;

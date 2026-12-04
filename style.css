@@ -122,3 +122,13 @@ select option{background:#10151d}
  .big{height:210px}
 }
 .closef{display:none}
+
+.btn.anim{border:0;width:100%;margin:0 0 14px;font-size:16px;cursor:pointer;background:linear-gradient(135deg,#7c5cff,#c04bff);color:#fff;box-shadow:0 8px 24px rgba(140,90,255,.4);font-family:inherit}
+.viewer{position:fixed;inset:0;z-index:80;background:radial-gradient(70% 50% at 50% 40%,color-mix(in srgb,var(--c,#888) 30%,#05070a),#05070a);display:flex;flex-direction:column;animation:fade .25s}
+.viewer[hidden]{display:none}
+.vstage{flex:1;display:grid;place-items:center;touch-action:none;cursor:grab;position:relative;overflow:hidden}
+.vstage:active{cursor:grabbing}
+.vstage img{width:min(92vw,720px);max-height:60vh;object-fit:contain;user-select:none;-webkit-user-drag:none;will-change:transform}
+.vglow{position:absolute;width:60vmin;height:60vmin;border-radius:50%;background:radial-gradient(closest-side,var(--c,#888),transparent);opacity:.35;filter:blur(20px)}
+.vinfo{padding:10px 20px max(22px,env(safe-area-inset-bottom));text-align:center;display:grid;gap:6px}
+.vinfo b{font-size:17px}.vinfo span{color:var(--dim);font-size:13px}.vinfo .btn{margin-top:8px}
