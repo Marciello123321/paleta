@@ -166,6 +166,67 @@ async function loadCatalog() {
   } catch (e) { }
 }
 
+
+// ================= COMBO: dopasowane kolorystycznie nóż + rękawiczki (+ karabin) w Twoim budżecie =================
+const FAMS = [['green', 'Zielone', '#34d399'], ['yellow', 'Żółte / złote', '#facc15'], ['red', 'Czerwone', '#ef4444'], ['orange', 'Pomarańczowe', '#fb923c'], ['blue', 'Niebieskie', '#3b82f6'], ['purple', 'Fioletowe / różowe', '#c084fc'], ['black', 'Czarne', '#475569'], ['gray', 'Srebrne / szare', '#cbd5e1']];
+const FAM_RULES = [ // kolejność ma znaczenie: pierwszy pasujący wygrywa
+  ['green', /emerald|gamma|forest|jungle|king snake|racing green|hedge maze|spearmint|constrictor|jade|mangrove|boreal|bamboo|green|viper|lagoon|turtle|toxic|poison|serpent|moss|fern|slime|acid/],
+  ['yellow', /gold|tiger tooth|yellow|bronze|sulfur|brass|banana|lightning|omega|desert|sand|marigold|honey/],
+  ['red', /crimson|slaughter|ruby|blood|red|ember|fire|scarlet|rose|cardinal|hyper beast|case ?hard.*red|burn|inferno|heat/],
+  ['orange', /fade|marble|orange|badlands|rust|copper|autumn|sunset|amber|ivory.*orange|safari|tangerine|burnt|blaze|jaguar/],
+  ['blue', /blue|cobalt|sapphire|ocean|water|case hardened|bright water|overtake|needle|cool mint|lapis|azure|abyss|frost|ice|aqua|cyan|sea|storm|sky/],
+  ['purple', /doppler|ultraviolet|vice|pandora|superconductor|purple|violet|amethyst|neon|pink|lavender|candy|fuchsia|plasma|orchid|nebula|galaxy|crystal|amphibious/],
+  ['black', /black|night|charred|scorched|unhinged|midnight|shadow|obsidian|onyx|carbon|dark|stained|blackout|eclipse|phantom|ghost|void|reaper|noir|coal/],
+  ['gray', /silver|steel|damascus|urban|lunar|gray|grey|white|slate|platinum|chrome|pearl|snow|polar|arctic|titanium|forged|bare|ghost|metal|zinc|nickel|iron/]
+];
+function famOf(x) { if (x._fam === undefined) { const s = (x.skin || '').toLowerCase(); x._fam = (FAM_RULES.find(r => r[1].test(s)) || [null])[0]; } return x._fam; }
+const cmb = { fam: 'green', budget: 5000, rifle: false, view: 'skins' };
+
+function buildCombos() {
+  const ok = x => x.p > 0 && !x.stt && !x.sv && x.wear >= 0, f = cmb.fam;
+  const pool = k => st.all.filter(x => ok(x) && x.k === k && famOf(x) === f);
+  const K = pool('knife'), G = pool('gloves'), R = cmb.rifle ? pool('rifle').filter(x => x.weapon !== '') : [];
+  const out = [], budget = cmb.budget;
+  for (const k of K) for (const g of G) { const tot = k.p + g.p; if (tot <= budget) out.push({ items: [k, g], tot }); }
+  out.sort((a, b) => b.tot - a.tot);
+  // różnorodność: nóż i rękawice max 2 razy
+  const used = new Map(), pick = [];
+  for (const c of out) {
+    if (pick.length >= 30) break;
+    if (c.items.some(i => (used.get(i.h) || 0) >= 2)) continue;
+    c.items.forEach(i => used.set(i.h, (used.get(i.h) || 0) + 1));
+    if (R.length) { const left = budget - c.tot, r = R.filter(r => r.p <= left).sort((a, b) => b.p - a.p)[0]; if (r) { c.items.push(r); c.tot += r.p; } }
+    pick.push(c);
+  }
+  return { pick, nK: K.length, nG: G.length };
+}
+
+function renderCombo() {
+  const f = FAMS.find(x => x[0] === cmb.fam);
+  $('#comboChips').innerHTML = FAMS.map(x => `<button class="chip ${x[0] === cmb.fam ? 'on' : ''}" data-f="${x[0]}"><i style="background:${x[2]}"></i>${x[1]}</button>`).join('');
+  $('#budgetVal').textContent = Math.round(cmb.budget).toLocaleString('pl-PL') + ' zł';
+  $('#rifleChk').classList.toggle('on', cmb.rifle);
+  if (!st.all.some(x => x.p != null)) { $('#comboList').innerHTML = '<div class="empty">Ceny jeszcze się wczytują – wróć za chwilę.</div>'; return; }
+  const { pick, nK, nG } = buildCombos();
+  $('#comboInfo').innerHTML = pick.length ? `Znalazłem <b>${pick.length}</b> zestawów w kolorze <b style="color:${f[2]}">${f[1].toLowerCase()}</b> do <b>${money(cmb.budget)}</b>` : '';
+  $('#comboList').innerHTML = pick.length ? pick.map(c => `<div class="combo" style="--f:${f[2]}">
+    <div class="ctiles">${c.items.map(i => `<div class="ctile" data-h="${esc(i.h)}" style="--c:${i.color}"><div class="cimg">${img(i)}</div><div class="cn">${esc(i.weapon)}</div><div class="cs">${esc(i.skin)}</div><div class="cp">${i.wear >= 0 ? `<span class="wb" style="--w:${WEARS[i.wear][2]}">${WEARS[i.wear][1]}</span>` : ''}<b>${money(i.p)}</b></div></div>`).join('<div class="cplus">+</div>')}</div>
+    <div class="ctot"><span>Razem</span><b>${money(c.tot)}</b></div></div>`).join('')
+    : `<div class="empty">😕 Nie ma zestawu w tym kolorze za ${money(cmb.budget)}.<br>Zwiększ budżet albo wybierz inny kolor.<br><small>Znalezione w kolorze: ${nK} noży, ${nG} par rękawiczek.</small></div>`;
+}
+$('#comboChips').onclick = e => { const b = e.target.closest('button'); if (b) { cmb.fam = b.dataset.f; renderCombo(); } };
+$('#budget').oninput = e => { cmb.budget = Math.round(200 * Math.pow(250, +e.target.value / 1000) / 50) * 50; $('#budgetNum').value = ''; renderComboSoon(); };
+let cto = 0; const renderComboSoon = () => { $('#budgetVal').textContent = Math.round(cmb.budget).toLocaleString('pl-PL') + ' zł'; clearTimeout(cto); cto = setTimeout(renderCombo, 120); };
+$('#budgetNum').oninput = e => { const v = +e.target.value; if (v >= 50) { cmb.budget = v; renderComboSoon(); } };
+$('#rifleChk').onclick = () => { cmb.rifle = !cmb.rifle; renderCombo(); };
+$('#comboList').onclick = e => { const t = e.target.closest('.ctile'); if (t) showModal(t.dataset.h); };
+function setView(v) {
+  cmb.view = v; document.body.dataset.view = v;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'combo') renderCombo();
+}
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { setView(b.dataset.v); scrollTo({ top: 0 }); } };
+
 async function init() {
   renderFilters();
   $('#grid').innerHTML = '<div class="skel"></div>'.repeat(8);
@@ -175,7 +236,7 @@ async function init() {
     const j = await r.json();
     if (!j.items || !j.items.length) throw new Error('empty');
     st.all = j.items.map(parse); st.updated = j.updated; st.source = j.source;
-    apply();
+    apply(); if (cmb.view === 'combo') renderCombo();
   } catch (e) {
     try { await loadCatalog(); return; } catch (e2) { }
     $('#grid').innerHTML = `<div class="empty"><div class="spin"></div><h3>Pierwsze pobieranie cen ze Steam trwa…</h3>
