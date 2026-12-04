@@ -80,3 +80,5 @@ select,input[type=number]{background:var(--panel);color:var(--text);border:1px s
 @keyframes rot{to{transform:rotate(360deg)}}
 .retry{margin-top:16px;background:var(--acc);color:#1a0f02;font-weight:700;border:0;border-radius:999px;padding:11px 26px;font-size:15px}
 .status b{color:var(--text)}
+
+.price strong.na{font-size:13px;color:var(--dim);font-weight:600}

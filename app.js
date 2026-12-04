@@ -22,7 +22,7 @@ function parse(r) {
   };
 }
 
-const money = p => p.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
+const money = p => p == null ? '—' : p.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function ago(iso) {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -57,15 +57,15 @@ function apply() {
   let a = st.all.filter(x =>
     (!cat || x.k === cat) && (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
-    (!st.rar.size || st.rar.has(x.rar)) && !(min >= 0 && x.p < min) && !(max >= 0 && x.p > max) && words.every(w => x.search.includes(w)));
-  const cmp = { pop: (x, y) => x.rank - y.rank || y.q - x.q, asc: (x, y) => x.p - y.p, desc: (x, y) => y.p - x.p, name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
+    (!st.rar.size || st.rar.has(x.rar)) && !(min >= 0 && !(x.p >= min)) && !(max >= 0 && !(x.p <= max)) && words.every(w => x.search.includes(w)));
+  const cmp = { pop: (x, y) => x.rank - y.rank || y.q - x.q, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
   st.list = a.sort(cmp); st.shown = PAGE; draw();
 }
 
 function draw() {
   const n = st.list.length;
   $('#status').className = 'status';
-  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny ze Steam z <b>${ago(st.updated)}</b>${st.source === 'skinport' ? ' (źródło zastępcze)' : ''}` : '');
+  $('#status').innerHTML = `<b>${n.toLocaleString('pl-PL')}</b> skinów` + (st.updated ? ` · ceny ze Steam z <b>${ago(st.updated)}</b>${st.source === 'skinport' ? ' (źródło zastępcze)' : ''}` : st.live ? ' · ceny na żywo (Skinport)' : ' · ceny ze Steam w przygotowaniu');
   $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map(card).join('') : '<div class="empty">😕 Nic nie znalazłem.<br>Zmień filtry albo szukaną frazę.</div>';
   $('#moreBtn').hidden = st.shown >= n;
 }
@@ -77,7 +77,7 @@ function card(x) {
     <div class="img">${img(x)}</div>
     <div class="weapon">${esc(x.weapon)}</div><div class="skin">${esc(x.skin)}</div>
     <div class="tags">${tags}</div>${wear}
-    <div class="price"><strong>${money(x.p)}</strong><span>${x.q.toLocaleString('pl-PL')} ofert</span></div></div>`;
+    <div class="price"><strong class="${x.p == null ? 'na' : ''}">${x.p == null ? 'sprawdź cenę' : money(x.p)}</strong><span>${x.q ? x.q.toLocaleString('pl-PL') + ' ofert' : ''}</span></div></div>`;
 }
 const img = x => x.img ? `<img loading="lazy" src="${x.img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'🔫'}))">` : '<div class="ph">🔫</div>';
 
@@ -95,6 +95,19 @@ function showModal(h) {
     ${variants}<a class="btn" target="_blank" rel="noopener" href="${url}">Kup / zobacz na Steam</a></div>`;
   $('#modal').hidden = false;
 }
+// Zanim zbiorą się ceny ze Steam: od razu pokazujemy katalog skinów, a ceny próbujemy dociągnąć na żywo ze Skinport
+async function loadCatalog() {
+  const r = await fetch('data/catalog.json'); if (!r.ok) throw 0;
+  st.all = (await r.json()).map(parse); apply();
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 20000);
+    const sp = await (await fetch('https://api.skinport.com/v1/items?app_id=730&currency=PLN', { signal: ctl.signal })).json();
+    const m = new Map(st.all.map(x => [x.h, x]));
+    for (const s of sp) { const x = m.get(s.market_hash_name); if (x && s.min_price) { x.p = s.min_price; x.q = s.quantity || 0; } }
+    st.live = true; st.all.sort((a, b) => ((b.p != null) - (a.p != null)) || (b.q - a.q) || a.rank - b.rank); st.all.forEach((x, i) => x.rank = i); apply();
+  } catch (e) { }
+}
+
 async function init() {
   renderFilters();
   $('#grid').innerHTML = '<div class="skel"></div>'.repeat(8);
@@ -106,6 +119,7 @@ async function init() {
     st.all = j.items.map(parse); st.updated = j.updated; st.source = j.source;
     apply();
   } catch (e) {
+    try { await loadCatalog(); return; } catch (e2) { }
     $('#grid').innerHTML = `<div class="empty"><div class="spin"></div><h3>Pierwsze pobieranie cen ze Steam trwa…</h3>
       Serwer właśnie zbiera ceny. Zwykle zajmuje to kilkanaście minut.<br>Poczekaj i odśwież stronę.<br><button class="retry" onclick="location.reload()">Odśwież</button></div>`;
     $('#status').textContent = '';
