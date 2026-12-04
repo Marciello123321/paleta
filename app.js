@@ -126,4 +126,4 @@ async function init() {
   }
 }
 init();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); }
