@@ -1,11 +1,12 @@
 const $ = s => document.querySelector(s);
-const CATS = [['Wszystko', null], ['🔪 Noże', 'knife'], ['🧤 Rękawiczki', 'gloves'], ['Karabiny', 'rifle'], ['Pistolety', 'pistol'], ['SMG', 'smg'], ['Strzelby', 'shotgun'], ['Ciężkie', 'mg'], ['Naklejki', 'sticker'], ['Skrzynki', 'case'], ['Agenci', 'agent']];
+const CATS = [['Wszystko', null], ['🔪 Noże', 'knife'], ['🧤 Rękawiczki', 'gloves'], ['Karabiny', 'rifle'], ['Pistolety', 'pistol'], ['SMG', 'smg'], ['Strzelby', 'shotgun'], ['Ciężkie', 'mg'], ['Naklejki', 'sticker'], ['Skrzynki', 'case'], ['Agenci', 'agent'], ['♥ Ulubione', 'fav']];
 const WEARS = [['Factory New', 'FN', '#4ade80', 'Prosto z fabryki'], ['Minimal Wear', 'MW', '#a3e635', 'Lekko znoszone'], ['Field-Tested', 'FT', '#facc15', 'Po terenie'], ['Well-Worn', 'WW', '#fb923c', 'Znoszone'], ['Battle-Scarred', 'BS', '#ef4444', 'Zniszczone']];
 const WEAR_POS = [3.5, 11, 26, 41.5, 72];
 const QUALS = ['Wszystkie', 'StatTrak™', 'Souvenir', '★ Noże i rękawice'];
 const RARS = [['Consumer', '#b0c3d9'], ['Industrial', '#5e98d9'], ['Mil-Spec', '#4b69ff'], ['Restricted', '#8847ff'], ['Classified', '#d32ce6'], ['Covert', '#eb4b4b'], ['Contraband', '#e4ae39']];
 const PAGE = 60;
 
+const FAV = new Set(JSON.parse(localStorage.fav || '[]'));
 const st = { all: [], cat: 0, wear: new Set(), qual: 0, rar: new Set(), q: '', sort: 'pop', shown: PAGE, list: [], updated: null, source: '' };
 
 function parse(r) {
@@ -49,13 +50,13 @@ $('#filterBtn').onclick = () => $('#filters').classList.add('open');
 $('#closeF').onclick = () => $('#filters').classList.remove('open');
 $('#closeModal').onclick = () => $('#modal').hidden = true;
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else $('#modal').hidden = true; } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else $('#modal').hidden = true; } if ((e.key === 'f' || e.key === 'F') && !$('#viewer').hidden) inspect(); });
 
 function apply() {
   if (!st.all.length) return;
   const cat = CATS[st.cat][1], min = parseFloat($('#minP').value), max = parseFloat($('#maxP').value), words = st.q.split(/\s+/).filter(Boolean);
   let a = st.all.filter(x =>
-    (!cat || x.k === cat) && (!st.wear.size || st.wear.has(x.wear)) &&
+    (!cat || (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) && (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
     (!st.rar.size || st.rar.has(x.rar)) && !(min >= 0 && !(x.p >= min)) && !(max >= 0 && !(x.p <= max)) && words.every(w => x.search.includes(w)));
   const cmp = { pop: (x, y) => x.rank - y.rank || y.q - x.q, asc: (x, y) => (x.p ?? 1e9) - (y.p ?? 1e9), desc: (x, y) => (y.p ?? -1) - (x.p ?? -1), name: (x, y) => x.h.localeCompare(y.h), qty: (x, y) => y.q - x.q }[st.sort];
@@ -78,7 +79,7 @@ function card(x, n) {
   const rar = x.rar >= 0 ? `<span class="rar" style="color:${x.color}">${RARS[x.rar][0]}</span>` : '';
   const wb = x.wear >= 0 ? `<span class="wb" style="--w:${WEARS[x.wear][2]}">${WEARS[x.wear][1]}</span>` : '';
   return `<div class="card" style="--c:${x.color};--d:${Math.min(n % PAGE, 20) * 25}ms" data-h="${esc(x.h)}">
-    <div class="top2">${rar}${wb}</div>
+    <div class="top2">${rar}${wb}</div><button class="heart ${FAV.has(x.h) ? 'on' : ''}" data-fav="${esc(x.h)}" aria-label="Ulubione">${FAV.has(x.h) ? '♥' : '♡'}</button>
     <div class="img">${img(x)}</div>
     <div class="weapon">${esc(x.weapon || (CATS.find(c => c[1] === x.k) || [''])[0].replace(/^\S+ /, ''))}</div><div class="skin">${esc(x.skin)}</div>
     <div class="tags">${tags}</div>${wear}
@@ -86,7 +87,11 @@ function card(x, n) {
 }
 const img = x => x.img ? `<img loading="lazy" src="${x.img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'🔫'}))">` : '<div class="ph">🔫</div>';
 
-$('#grid').onclick = e => { const c = e.target.closest('.card'); if (c) showModal(c.dataset.h); };
+$('#grid').onclick = e => {
+  const f = e.target.closest('.heart');
+  if (f) { const h = f.dataset.fav; FAV.has(h) ? FAV.delete(h) : FAV.add(h); localStorage.fav = JSON.stringify([...FAV]); f.classList.toggle('on', FAV.has(h)); f.textContent = FAV.has(h) ? '♥' : '♡'; if (CATS[st.cat][1] === 'fav') apply(); return; }
+  const c = e.target.closest('.card'); if (c) showModal(c.dataset.h);
+};
 $('#modalBody').onclick = e => { const v = e.target.closest('.var'); if (v) showModal(v.dataset.h); };
 function showModal(h) {
   const x = st.all.find(i => i.h === h); if (!x) return;
@@ -103,30 +108,44 @@ function showModal(h) {
   const ab = $('#animBtn'); if (ab) ab.onclick = () => openViewer(x);
 }
 
-// --- podgląd 3D: obracany nóż (zdjęcie ze Steam; to nie model z gry) ---
-let raf = 0;
+// --- podgląd 3D: zdjęcie "wyciągnięte" w grubość warstwami + animacja inspect jak po wciśnięciu F w grze ---
+let raf = 0, V = null;
+const KEYS = [ // czas(s), obrót X, obrót Y, obrót Z, przesunięcie Y, skala
+  [0, 0, 20, -8, 0, 1], [.5, -22, 55, -16, -14, 1.06], [1.3, 18, 190, 12, -6, 1.08], [2.2, -12, 320, -26, -12, 1.05],
+  [3.1, 34, 430, 8, -4, 1.1], [3.9, 6, 500, -14, -8, 1.04], [4.6, 0, 380, -8, 0, 1]];
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function pose(t) {
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const a = KEYS[i], b = KEYS[i + 1], k = ease(Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))));
+  return a.slice(1).map((v, n) => v + (b[n + 1] - v) * k);
+}
 function openViewer(x) {
-  const v = $('#viewer'), im = $('#vimg'); v.hidden = false;
-  $('#vname').textContent = (x.star ? '★ ' : '') + x.weapon + ' | ' + x.skin + (x.wear >= 0 ? ' (' + WEARS[x.wear][0] + ')' : '');
+  const v = $('#viewer'); v.hidden = false; v.style.setProperty('--c', x.color);
+  $('#vname').textContent = (x.star ? '★ ' : '') + (x.weapon ? x.weapon + ' | ' : '') + x.skin;
+  $('#vsub').textContent = x.wear >= 0 ? WEARS[x.wear][0] + ' · ' + money(x.p) : money(x.p);
   $('#vyt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('CS2 ' + x.base + ' inspect');
-  v.style.setProperty('--c', x.color);
-  im.src = x.img.replace('360fx360f', '720fx720f');
-  let ang = 20, vel = 1.4, drag = false, lx = 0, t = 0;
-  cancelAnimationFrame(raf);
-  const tick = () => {
-    if (!drag) vel += (1.4 - vel) * 0.03; ang += vel; t += 0.02;
-    const c = Math.abs(Math.cos(ang * Math.PI / 180));
-    im.style.transform = `perspective(900px) rotateX(${Math.sin(t) * 8}deg) rotateY(${ang}deg) rotateZ(${-8 + Math.sin(t * .7) * 4}deg) translateY(${Math.sin(t) * 6}px)`;
-    im.style.filter = `brightness(${.65 + c * .45}) drop-shadow(0 ${20 - c * 8}px 24px #000c)`;
+  const src = x.img.replace('360fx360f', '720fx720f'), L = 18;
+  $('#vobj').innerHTML = Array.from({ length: L }, (_, n) => { const z = (n - (L - 1) / 2) * 0.8, edge = n === 0 || n === L - 1;
+    return `<img src="${src}" alt="" draggable="false" style="transform:translateZ(${z}px);filter:brightness(${edge ? 1 : .32})">`; }).join('');
+  V = { t: 0, play: true, ox: 0, oy: 0, drag: false, lx: 0, ly: 0, idle: 0 };
+  cancelAnimationFrame(raf); let last = performance.now();
+  const tick = now => {
+    const dt = (now - last) / 1000; last = now; V.idle += dt;
+    let p = [0, 20, -8, 0, 1];
+    if (V.play) { V.t += dt; p = pose(V.t); if (V.t >= KEYS[KEYS.length - 1][0]) { V.play = false; V.idle = 0; } }
+    else { const w = V.idle; p = [Math.sin(w * .9) * 5, 20 + Math.sin(w * .6) * 14, -8 + Math.sin(w * .7) * 3, Math.sin(w * 1.1) * 4, 1]; }
+    $('#vobj').style.transform = `translateY(${p[3]}px) scale(${p[4]}) rotateX(${p[0] + V.ox}deg) rotateY(${p[1] + V.oy}deg) rotateZ(${p[2]}deg)`;
     raf = requestAnimationFrame(tick);
   };
-  tick();
+  raf = requestAnimationFrame(tick);
   const st0 = $('#vstage');
-  st0.onpointerdown = e => { drag = true; lx = e.clientX; st0.setPointerCapture(e.pointerId); };
-  st0.onpointermove = e => { if (drag) { vel = (e.clientX - lx) * .6; lx = e.clientX; } };
-  st0.onpointerup = st0.onpointercancel = () => { drag = false; };
+  st0.onpointerdown = e => { V.drag = true; V.play = false; V.lx = e.clientX; V.ly = e.clientY; st0.setPointerCapture(e.pointerId); };
+  st0.onpointermove = e => { if (V.drag) { V.oy += (e.clientX - V.lx) * .7; V.ox = Math.max(-60, Math.min(60, V.ox - (e.clientY - V.ly) * .4)); V.lx = e.clientX; V.ly = e.clientY; } };
+  st0.onpointerup = st0.onpointercancel = () => { V.drag = false; };
 }
-function closeViewer() { cancelAnimationFrame(raf); $('#viewer').hidden = true; }
+function inspect() { if (V) { V.t = 0; V.play = true; V.ox = 0; V.oy = 0; } }
+$('#vinspect').onclick = inspect;
+function closeViewer() { cancelAnimationFrame(raf); V = null; $('#viewer').hidden = true; }
 $('#vclose').onclick = closeViewer;
 // Zanim zbiorą się ceny ze Steam: od razu pokazujemy katalog skinów, a ceny próbujemy dociągnąć na żywo ze Skinport
 async function loadCatalog() {
