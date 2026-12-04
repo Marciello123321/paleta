@@ -110,14 +110,19 @@ function showModal(h) {
 
 // --- podgląd 3D: zdjęcie "wyciągnięte" w grubość warstwami + animacja inspect jak po wciśnięciu F w grze ---
 let raf = 0, V = null;
-const KEYS = [ // czas(s), obrót X, obrót Y, obrót Z, przesunięcie Y, skala
-  [0, 0, 20, -8, 0, 1], [.5, -22, 55, -16, -14, 1.06], [1.3, 18, 190, 12, -6, 1.08], [2.2, -12, 320, -26, -12, 1.05],
-  [3.1, 34, 430, 8, -4, 1.1], [3.9, 6, 500, -14, -8, 1.04], [4.6, 0, 380, -8, 0, 1]];
-const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-function pose(t) {
-  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
-  const a = KEYS[i], b = KEYS[i + 1], k = ease(Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))));
-  return a.slice(1).map((v, n) => v + (b[n + 1] - v) * k);
+// czas(s), obrót X, obrót Y, obrót Z, przesunięcie Y, skala – własne ruchy w stylu inspectu z gry, osobno dla rodzaju noża
+const ANIMS = {
+  toss: [[0, 0, 20, -8, 0, 1], [.5, -20, 50, -14, -8, 1.04], [1.1, -120, 110, -10, -45, 1.1], [1.7, -300, 200, -6, -70, 1.12], [2.3, -470, 300, 0, -50, 1.1], [2.9, -690, 380, -8, -12, 1.05], [3.5, -720, 380, -8, 0, 1]],
+  karambit: [[0, 0, 20, -8, 0, 1], [.5, 0, 45, -25, 0, 1.05], [1.2, 10, 120, -200, -10, 1.1], [1.9, -10, 200, -430, -14, 1.1], [2.6, 10, 300, -580, -6, 1.08], [3.3, 0, 380, -728, 0, 1.02]],
+  butterfly: [[0, 0, 20, -8, 0, 1], [.4, 0, 20, -75, -6, 1.05], [.85, 0, 200, -10, -10, 1.08], [1.3, -30, 380, -95, -6, 1.1], [1.8, 20, 560, 0, -10, 1.08], [2.35, 0, 740, -70, -4, 1.06], [2.9, 0, 740, -8, 0, 1]],
+  show: [[0, 0, 20, -8, 0, 1], [.5, -22, 55, -16, -14, 1.06], [1.3, 18, 190, 12, -6, 1.08], [2.2, -12, 320, -26, -12, 1.05], [3.1, 34, 430, 8, -4, 1.1], [3.9, 6, 500, -14, -8, 1.04], [4.6, 0, 380, -8, 0, 1]]
+};
+const animFor = x => x.k === 'gloves' ? ['show', 'Prezentacja'] : /Karambit|Kerambit/.test(x.weapon) ? ['karambit', 'Karambit – kręcenie na palcu'] : /Butterfly|Shadow Daggers|Navaja|Stiletto/.test(x.weapon) ? ['butterfly', 'Wymach i flip'] : ['toss', 'Podrzut i złapanie'];
+const cr = (p0, p1, p2, p3, t) => .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+function pose(t, K) {
+  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const g = n => K[Math.min(K.length - 1, Math.max(0, n))], u = Math.min(1, Math.max(0, (t - K[i][0]) / (K[i + 1][0] - K[i][0])));
+  return [1, 2, 3, 4, 5].map(n => cr(g(i - 1)[n], g(i)[n], g(i + 1)[n], g(i + 2)[n], u));
 }
 function openViewer(x) {
   const v = $('#viewer'); v.hidden = false; v.style.setProperty('--c', x.color);
@@ -127,12 +132,13 @@ function openViewer(x) {
   const src = x.img.replace('360fx360f', '720fx720f'), L = 18;
   $('#vobj').innerHTML = Array.from({ length: L }, (_, n) => { const z = (n - (L - 1) / 2) * 0.8, edge = n === 0 || n === L - 1;
     return `<img src="${src}" alt="" draggable="false" style="transform:translateZ(${z}px);filter:brightness(${edge ? 1 : .32})">`; }).join('');
-  V = { t: 0, play: true, ox: 0, oy: 0, drag: false, lx: 0, ly: 0, idle: 0 };
+  const [an, label] = animFor(x); $('#vsub').textContent += ' · ' + label;
+  V = { keys: ANIMS[an], t: 0, play: true, ox: 0, oy: 0, drag: false, lx: 0, ly: 0, idle: 0 };
   cancelAnimationFrame(raf); let last = performance.now();
   const tick = now => {
     const dt = (now - last) / 1000; last = now; V.idle += dt;
     let p = [0, 20, -8, 0, 1];
-    if (V.play) { V.t += dt; p = pose(V.t); if (V.t >= KEYS[KEYS.length - 1][0]) { V.play = false; V.idle = 0; } }
+    if (V.play) { V.t += dt; p = pose(V.t, V.keys); if (V.t >= V.keys[V.keys.length - 1][0]) { V.play = false; V.idle = 0; } }
     else { const w = V.idle; p = [Math.sin(w * .9) * 5, 20 + Math.sin(w * .6) * 14, -8 + Math.sin(w * .7) * 3, Math.sin(w * 1.1) * 4, 1]; }
     $('#vobj').style.transform = `translateY(${p[3]}px) scale(${p[4]}) rotateX(${p[0] + V.ox}deg) rotateY(${p[1] + V.oy}deg) rotateZ(${p[2]}deg)`;
     raf = requestAnimationFrame(tick);
