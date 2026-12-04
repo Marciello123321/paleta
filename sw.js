@@ -1,17 +1,4 @@
-// Zawsze najpierw sieć (żeby każda nowa wersja była od razu widoczna), a bez internetu – ostatnia zapisana kopia.
-const CACHE = "paleta";
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin) return;
-  e.respondWith(
-    fetch(req.url, { cache: "no-store", credentials: "same-origin" })
-      .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((m) => m || caches.match("./")))
-  );
-});
+const C='skiny-v2',F=['./','index.html','style.css','app.js','icon.svg'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.pathname.startsWith('/api/')||u.origin!==location.origin)return;
+e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)))});
