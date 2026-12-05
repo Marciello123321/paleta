@@ -147,8 +147,18 @@ function apply() {
   st.shown = PAGE;
   draw();
 }
+function skinOfDay() {
+  const pool = st.all.filter(x => (x.k === 'knife' || x.k === 'gloves') && x.q >= 3 && x.p > 300 && !x.est && !x.stt);
+  if (!pool.length) return null;
+  const d = new Date(), seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  return pool[(seed * 2654435761 >>> 0) % pool.length];
+}
 function draw() {
-  const n = st.list.length;
+  const n = st.list.length, plain = !st.cat && !st.q && !st.wear.size && !st.qual && !st.rar.size && !(st.min >= 0) && !(st.max >= 0);
+  const sd = plain && skinOfDay();
+  $('#sotd').innerHTML = sd ? `<div class="sotd" data-h="${esc(sd.h)}" style="--c:${sd.color}">
+    <div class="sotd-t"><span class="sotd-l">${icon('star')} Skin dnia</span><b>${esc(sd.weapon)} <span>|</span> ${esc(sd.skin)}</b><small>${WEARS[sd.wear]?.[0] || ''} · ${money(sd.p)}</small></div>
+    <div class="sotd-i">${img(sd)}</div></div>` : '';
   $('#status').innerHTML = `<b>${num(n)}</b> ${n === 1 ? 'skin' : 'skinów'}` + (st.updated ? ` · ceny z ${st.source === 'steam' ? 'Steam' : 'Skinport'}, ${ago(st.updated)}` : '');
   $('#grid').innerHTML = n ? st.list.slice(0, st.shown).map(card).join('')
     : `<div class="empty"><h3>Nic nie znalazłem</h3>${CATS[st.cat][1] === 'fav' ? 'Dotknij serduszka na skinie, żeby dodać go do ulubionych.' : 'Zmień filtry albo szukaną frazę.'}</div>`;
@@ -174,18 +184,43 @@ function card(x, i) {
     <div class="price"><strong>${x.from ? '<i class="est">od</i>' : ''}${x.est ? '<i class="est" title="Szacunek – mało ofert">≈</i>' : ''}${x.p == null ? '—' : money(x.p).replace(' zł', '')}<small> zł</small></strong><span>${x.q ? ofert(x.q) : 'brak ofert'}</span></div>
   </article>`;
 }
+// serduszka wyskakują z miejsca kliknięcia
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function heartBurst(x, y, big) {
+  const b = document.createElement('div'); b.className = 'burst' + (big ? ' big' : ''); b.style.left = x + 'px'; b.style.top = y + 'px';
+  const cols = ['#ff4d6d', '#ff8a2b', '#ffb21f', '#ec3cff', '#ff3d4f'];
+  b.innerHTML = `<span class="bh">${icon('heart')}</span>` + Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2 + Math.random() * .4, d = (big ? 90 : 55) + Math.random() * 40;
+    return `<i style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d - 20).toFixed(0)}px;--s:${(.5 + Math.random() * .7).toFixed(2)};--r:${(Math.random() * 80 - 40).toFixed(0)}deg;color:${cols[i % cols.length]};animation-delay:${(Math.random() * 80).toFixed(0)}ms">${icon('heart')}</i>`;
+  }).join('') + '<b class="ring"></b>';
+  document.body.append(b); setTimeout(() => b.remove(), 1100);
+}
+function setFav(h, on, x, y, big) {
+  if (on === FAV.has(h)) { if (on) heartBurst(x, y, big); return; }
+  on ? FAV.add(h) : FAV.delete(h); localStorage.fav = JSON.stringify([...FAV]);
+  $$(`.heart[data-h="${CSS.escape(h)}"], .card[data-h="${CSS.escape(h)}"] .heart`).forEach(el => { el.classList.toggle('on', on); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); });
+  if (on) { heartBurst(x, y, big); buzz([12, 40, 18]); } else buzz(8);
+  toast(on ? '❤ Dodano do ulubionych' : 'Usunięto z ulubionych');
+  if (CATS[st.cat][1] === 'fav') apply();
+}
+let lastTap = { h: '', t: 0 }, tapT;
 $('#grid').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;
   const h = c.dataset.h, heart = e.target.closest('[data-fav]');
-  if (heart) {
-    toggle(FAV, h); localStorage.fav = JSON.stringify([...FAV]);
-    heart.classList.toggle('on', FAV.has(h)); heart.classList.remove('pop'); void heart.offsetWidth; heart.classList.add('pop');
-    toast(FAV.has(h) ? 'Dodano do ulubionych' : 'Usunięto z ulubionych');
-    if (CATS[st.cat][1] === 'fav') apply();
-    return;
+  if (heart) { const r = heart.getBoundingClientRect(); setFav(h, !FAV.has(h), r.left + r.width / 2, r.top + r.height / 2); return; }
+  // podwójne stuknięcie w zdjęcie = serduszko (jak na Instagramie)
+  if (e.target.closest('.pic')) {
+    const now = Date.now();
+    if (lastTap.h === h && now - lastTap.t < 300) {
+      clearTimeout(tapT); lastTap = { h: '', t: 0 };
+      const r = c.querySelector('.pic').getBoundingClientRect(); setFav(h, true, r.left + r.width / 2, r.top + r.height / 2, true); return;
+    }
+    lastTap = { h, t: now }; clearTimeout(tapT); tapT = setTimeout(() => showModal(h), 260); return;
   }
   showModal(h);
 });
+
+$('#sotd').addEventListener('click', e => { const d = e.target.closest('.sotd'); if (d) showModal(d.dataset.h); });
 
 // ---------- okno skina ----------
 function showModal(h) {
@@ -195,7 +230,7 @@ function showModal(h) {
   $('#modalBody').innerHTML = `
     <div class="big" style="--c:${x.color}">${img(x, true)}</div>
     <div class="weapon">${esc(x.weapon || CAT_NAME[x.k] || '')}${x.rar >= 0 ? ` · <span style="color:${x.color}">${RARS[x.rar][0]}</span>` : ''}</div>
-    <h2>${esc(title)}</h2>
+    <div class="mtitle"><h2>${esc(title)}</h2><button class="heart big${FAV.has(x.h) ? ' on' : ''}" data-h="${esc(x.h)}" id="mfav" aria-label="Ulubione">${icon('heart')}</button></div>
     ${x.wear >= 0 ? `<p class="desc">Stan: <b>${WEARS[x.wear][0]}</b> – ${WEARS[x.wear][3]}</p>` : ''}
     <div class="stats">
       <div class="stat"><small>${x.from ? 'Najtańsza faza' : x.est ? 'Szacowana cena' : 'Cena rynkowa'}</small><b>${x.est ? '≈ ' : ''}${money(x.p)}</b></div>
@@ -210,7 +245,8 @@ function showModal(h) {
   if ($('#modal').hidden) { $('#modal').hidden = false; openOverlay('modal', () => { $('#modal').hidden = true; }); }
   const ab = $('#animBtn'); if (ab) ab.onclick = () => openViewer(x);
 }
-$('#modalBody').addEventListener('click', e => { const v = e.target.closest('.var'); if (v && !v.classList.contains('cur')) showModal(v.dataset.h); });
+$('#modalBody').addEventListener('click', e => {
+  const f = e.target.closest('#mfav'); if (f) { const r = f.getBoundingClientRect(); setFav(f.dataset.h, !FAV.has(f.dataset.h), r.left + r.width / 2, r.top + r.height / 2, true); return; } const v = e.target.closest('.var'); if (v && !v.classList.contains('cur')) showModal(v.dataset.h); });
 $('#closeModal').addEventListener('click', closeOverlay);
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeOverlay(); });
 addEventListener('keydown', e => {
@@ -455,10 +491,127 @@ function setSteam(id) {
   eq.id = id; localStorage.steamid = id; renderEq(); loadEq();
 }
 $('#eqpage').addEventListener('click', e => { const r = e.target.closest('.eqrow'); if (r && st.byH.has(r.dataset.h)) showModal(r.dataset.h); });
+// ---------- symulator skrzynek ----------
+const KEY = 10.5; // klucz ~2.49 USD
+const ODDS = [[.26, 'rare'], [.64, 5], [3.2, 4], [15.98, 3], [79.92, 2]];
+const TIERC = t => t === 'rare' ? '#ffb21f' : RARS[t][2];
+const TIERN = t => t === 'rare' ? '★ Nóż / rękawice' : RARS[t][0];
+const WEIGHT = [7, 8, 23, 7, 55];
+const cs = { list: null, cur: null, spinning: false, stats: JSON.parse(localStorage.csstats || '{"n":0,"spent":0,"won":0}') };
+let byBase = null;
+function baseIndex() {
+  if (byBase) return byBase;
+  byBase = new Map();
+  for (const x of st.all) { if (x.sv) continue; const b = x.base.replace(/^★ /, ''); (byBase.get(b) || byBase.set(b, []).get(b)).push(x); }
+  return byBase;
+}
+function variant(name) {
+  const v = baseIndex().get(name.replace(/^★ /, '')) || [];
+  if (!v.length) return null;
+  const st10 = v.some(x => x.stt) && Math.random() < .1;
+  let pool = v.filter(x => x.stt === st10 && x.p); if (!pool.length) pool = v.filter(x => x.p); if (!pool.length) return null;
+  const tw = pool.reduce((a, x) => a + (x.wear >= 0 ? WEIGHT[x.wear] : 10), 0);
+  let r = Math.random() * tw;
+  for (const x of pool) { r -= x.wear >= 0 ? WEIGHT[x.wear] : 10; if (r <= 0) return x; }
+  return pool[0];
+}
+function roll(c) {
+  let u = Math.random() * 100, tier = 2;
+  for (const [p, t] of ODDS) { if (u < p) { tier = t; break; } u -= p; }
+  const order = ['rare', 5, 4, 3, 2];
+  for (let i = order.indexOf(tier); i < order.length; i++) {
+    const t = order[i], names = t === 'rare' ? c.r : c.s.filter(s => s[1] === t).map(s => s[0]);
+    for (let k = 0; k < 6 && names.length; k++) { const x = variant(names[Math.floor(Math.random() * names.length)]); if (x) return { x, t }; }
+  }
+  return null;
+}
+const caseImg = c => c.i ? (c.i.startsWith('http') ? c.i : CDN + c.i + '/256fx256f') : '';
+async function loadCases() {
+  if (cs.list) return;
+  try { const r = await fetch('data/cases.json?' + Math.floor(Date.now() / 3600000)); cs.list = await r.json(); } catch (e) { cs.list = []; }
+}
+async function renderCases() {
+  const el = $('#casespage');
+  if (!cs.list) { el.innerHTML = '<div class="spin"></div>'; await loadCases(); }
+  if (!st.all.length) { el.innerHTML = '<div class="spin"></div><p class="muted" style="text-align:center">Wczytuję ceny…</p>'; return; }
+  const S = cs.stats, bal = S.won - S.spent;
+  const stats = `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`;
+  if (!cs.cur) {
+    el.innerHTML = `<div class="cshead"><h2>Otwieranie skrzynek</h2><p class="muted">Symulator z prawdziwą zawartością i szansami z gry. Sprawdź, czy by się opłaciło – bez wydawania pieniędzy.</p></div>${stats}
+      <div class="cslist">${cs.list.map((c, i) => { const p = st.byH.get(c.n)?.p; return `<button class="csitem" data-i="${i}" style="animation-delay:${Math.min(i, 20) * 25}ms"><img src="${caseImg(c)}" alt="" loading="lazy"><b>${esc(c.n.replace(/ Case$/, ''))}</b><span>${p != null ? money(p) : '—'}</span></button>`; }).join('')}</div>
+      ${S.n ? '<button class="link" id="csReset" style="margin:18px auto;display:block">Wyzeruj statystyki</button>' : ''}`;
+    return;
+  }
+  const c = cs.cur, price = (st.byH.get(c.n)?.p || 0) + KEY;
+  const tiers = ['rare', 5, 4, 3, 2];
+  const contents = tiers.flatMap(t => (t === 'rare' ? (c.r.length ? [['★ Rzadki przedmiot', 'rare']] : []) : c.s.filter(s => s[1] === t)).map(([n]) => {
+    const x = t === 'rare' ? null : variant(n), parts = n.split(' | ');
+    return `<div class="cstile" style="--c:${TIERC(t)}"><div class="cimg">${x ? img(x) : `<div class="ph gold">★</div>`}</div><small>${esc(parts.length > 1 ? parts[0] : '')}</small><b>${esc(parts.length > 1 ? parts[1] : n)}</b></div>`;
+  })).join('');
+  el.innerHTML = `<button class="back" id="csBack">← Wszystkie skrzynki</button>
+    <div class="csopen"><img class="cbox" id="cbox" src="${caseImg(c)}" alt=""><h2>${esc(c.n)}</h2>
+    <p class="muted small">Skrzynka ${money(price - KEY)} + klucz ≈ ${money(KEY)}</p>
+    <div class="roul" id="roul"><div class="strip" id="strip"></div><div class="mark"></div></div>
+    <div id="csres"></div>
+    <button class="btn acc" id="csOpen">${icon('case')}Otwórz za ${money(price)}</button></div>
+    ${stats}
+    <div class="odds">${ODDS.map(([p, t]) => `<span style="--c:${TIERC(t)}"><i></i>${TIERN(t)} <b>${String(p).replace('.', ',')}%</b></span>`).join('')}</div>
+    <div class="vh">Zawartość</div><div class="csgrid">${contents}</div>`;
+  const strip = $('#strip');
+  strip.innerHTML = Array.from({ length: 9 }, () => { const r = roll(c); return r ? rtile(r) : ''; }).join('');
+}
+const rtile = r => `<div class="rt" style="--c:${TIERC(r.t)}">${img(r.x)}<small>${esc(r.x.skin)}</small></div>`;
+function openCase() {
+  if (cs.spinning) return;
+  const c = cs.cur, price = (st.byH.get(c.n)?.p || 0) + KEY, W = 124, WIN = 44;
+  const items = Array.from({ length: 52 }, () => roll(c)).filter(Boolean);
+  const win = items[WIN]; if (!win) return;
+  cs.spinning = true; $('#csOpen').disabled = true; $('#csres').innerHTML = '';
+  const strip = $('#strip'), box = $('#roul');
+  strip.style.transition = 'none'; strip.style.transform = 'translateX(0)';
+  strip.innerHTML = items.map(rtile).join('');
+  $('#cbox').classList.remove('shake'); void strip.offsetWidth; $('#cbox').classList.add('shake');
+  const target = WIN * W + W / 2 - box.clientWidth / 2 + (Math.random() - .5) * (W - 24);
+  requestAnimationFrame(() => { strip.style.transition = 'transform 6s cubic-bezier(.1,.75,.15,1)'; strip.style.transform = `translateX(${-target}px)`; });
+  // tykanie przy każdym mijanym przedmiocie
+  let lastI = -1; const t0 = performance.now();
+  const tick = () => {
+    if (!cs.spinning) return;
+    const m = new DOMMatrix(getComputedStyle(strip).transform), i = Math.floor((-m.m41 + box.clientWidth / 2) / W);
+    if (i !== lastI) { lastI = i; buzz(4); }
+    if (performance.now() - t0 < 6100) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  setTimeout(() => {
+    cs.spinning = false; $('#csOpen').disabled = false;
+    const x = win.x, S = cs.stats; S.n++; S.spent += price; S.won += x.p; if (!S.best || x.p > S.best.p) S.best = { h: x.h, p: x.p };
+    localStorage.csstats = JSON.stringify(S);
+    strip.children[WIN]?.classList.add('win');
+    const diff = x.p - price;
+    $('#csres').innerHTML = `<div class="csres" style="--c:${TIERC(win.t)}" data-h="${esc(x.h)}"><div class="cimg">${img(x, true)}</div><div><small style="color:${TIERC(win.t)}">${TIERN(win.t)}${x.stt ? ' · StatTrak™' : ''}</small><b>${esc((x.star ? '★ ' : '') + (x.weapon ? x.weapon + ' | ' : '') + x.skin)}</b><span>${x.wear >= 0 ? WEARS[x.wear][0] + ' · ' : ''}${money(x.p)}</span><em class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${money(diff)}</em></div></div>`;
+    if (win.t === 'rare' || win.t >= 4) { confetti(win.t === 'rare' ? 140 : 70); buzz([30, 60, 30, 60, 80]); } else buzz(20);
+    const s2 = document.querySelector('.csstats'); if (s2) s2.outerHTML = (() => { const bal = S.won - S.spent; return `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`; })();
+  }, 6150);
+}
+function confetti(n) {
+  const cols = ['#ff8a2b', '#ffb21f', '#ec3cff', '#4f6dff', '#22ff88', '#ff3d4f', '#fff'];
+  const f = document.createElement('div'); f.className = 'confetti';
+  f.innerHTML = Array.from({ length: n }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.floor(Math.random() * cols.length)]};--dx:${(Math.random() - .5) * 200}px;--r:${Math.random() * 1080 - 540}deg;animation-duration:${(1.8 + Math.random() * 1.6).toFixed(2)}s;animation-delay:${(Math.random() * .4).toFixed(2)}s;width:${6 + Math.random() * 6}px;height:${8 + Math.random() * 8}px"></i>`).join('');
+  document.body.append(f); setTimeout(() => f.remove(), 4200);
+}
+$('#casespage').addEventListener('click', e => {
+  const it = e.target.closest('.csitem'); if (it) { cs.cur = cs.list[+it.dataset.i]; renderCases(); scrollTo({ top: 0 }); return; }
+  if (e.target.closest('#csBack')) { if (cs.spinning) return; cs.cur = null; renderCases(); return; }
+  if (e.target.closest('#csOpen')) { openCase(); return; }
+  if (e.target.closest('#csReset')) { cs.stats = { n: 0, spent: 0, won: 0 }; localStorage.csstats = JSON.stringify(cs.stats); renderCases(); return; }
+  const r = e.target.closest('.csres'); if (r) showModal(r.dataset.h);
+});
+
 function showView(v) {
   document.body.dataset.view = v;
   $$('#tabs button').forEach(t => t.classList.toggle('on', t.dataset.v === v));
   if (v === 'combo') renderCombo();
+  if (v === 'cases') renderCases();
   if (v === 'eq') { renderEq(); if (eq.id && (!eq.data || Date.now() - eq.data.at > 30 * 60000)) loadEq(); }
   setHH(); scrollTo({ top: 0 });
 }
@@ -495,6 +648,7 @@ async function init() {
     apply();
     if (document.body.dataset.view === 'combo') renderCombo();
     if (document.body.dataset.view === 'eq') renderEq();
+    if (document.body.dataset.view === 'cases') renderCases();
   } catch (e) {
     $('#status').textContent = '';
     $('#grid').innerHTML = `<div class="empty"><h3>Nie udało się wczytać cen</h3>Sprawdź internet i spróbuj ponownie.<br><br><button class="btn" style="max-width:200px;margin:auto" onclick="location.reload()">Odśwież</button></div>`;
