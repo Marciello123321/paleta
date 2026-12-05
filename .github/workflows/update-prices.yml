@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/mobile-messaging-app-yi46i9]
-    paths: ['scripts/**', '.github/workflows/update-prices.yml']
+    paths: ['scripts/**', 'data/steamids.json', '.github/workflows/update-prices.yml']
 permissions: { contents: write }
 concurrency: { group: prices, cancel-in-progress: true }
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +19,7 @@ jobs:
         run: |
           node scripts/fetch-data.mjs quick
           node scripts/cases.mjs || true
+          node scripts/inventory.mjs || true
           git config user.name "skiny-bot"; git config user.email "skiny-bot@users.noreply.github.com"
-          git add data/items.json data/cases.json
+          git add data/items.json data/cases.json data/inv
           git diff --cached --quiet || (git commit -m "Aktualizacja cen (szybka)" && git pull --rebase -q && git push)
