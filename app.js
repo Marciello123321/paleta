@@ -378,6 +378,7 @@ $('#comboList').addEventListener('click', e => { const t = e.target.closest('.ct
 // ---------- moje eq (ekwipunek Steam) ----------
 // Steam nie pozwala stronom czytać ekwipunku bezpośrednio, więc idziemy przez publiczne pośredniki.
 const PROXIES = [
+  u => 'https://api.cors.lol/?url=' + encodeURIComponent(u),
   u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
   u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
   u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u)
@@ -418,6 +419,20 @@ async function resolveId(txt) {
 async function loadEq() {
   if (!eq.id || eq.loading) return;
   eq.loading = true; eq.err = ''; renderEq();
+  // 1) plik przygotowany przez GitHub Actions (pewny, bez pośredników)
+  try {
+    const r = await fetch(`data/inv/${eq.id}.json?` + Date.now());
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.items) {
+        eq.data = j; eq.fromFile = true; eq.loading = false;
+        try { localStorage.eqcache = JSON.stringify(j); } catch (e) {}
+        renderEq(); return;
+      }
+    }
+  } catch (e) {}
+  eq.fromFile = false;
+  // 2) zapasowo: publiczne pośredniki
   try {
     const items = new Map(); let start = '', total = 0;
     for (let page = 0; page < 5; page++) {
@@ -441,7 +456,7 @@ async function loadEq() {
     eq.data = { at: Date.now(), total, items: [...items.values()], ...prof };
     try { localStorage.eqcache = JSON.stringify(eq.data); } catch (e) {}
   } catch (e) {
-    eq.err = 'Nie udało się pobrać ekwipunku. Najczęściej to znaczy, że ekwipunek jest prywatny (Steam nie pokazuje go innym stronom nawet po zalogowaniu) albo Steam chwilowo blokuje zapytania. Możesz dodać skiny ręcznie poniżej.';
+    eq.err = 'Steam nie odpowiedział przez pośredników. Twoje konto jest dopisane do automatu na GitHubie – ekwipunek pojawi się tu po jego najbliższym przebiegu (najpóźniej za kilka godzin). Na razie możesz dodać skiny ręcznie poniżej.';
   }
   eq.loading = false; renderEq();
 }
