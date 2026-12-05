@@ -6,6 +6,9 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.text.Text;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.EntityEffectParticleEffect;
@@ -30,7 +33,7 @@ public class RegenWatcher {
 		long regenUntil, lastSound, lanternUsedUntil;
 		boolean lantern, gliding, low, regenFx;
 		int lanternCount;
-		long lanternHeldAt;
+		long lanternHeldAt, lanternReadyAt;
 		String name = "";
 		float hp, max;
 	}
@@ -96,7 +99,10 @@ public class RegenWatcher {
 	static int lanternCount(ItemStack s, String key) { return isLantern(s, key) ? s.getCount() : 0; }
 
 	static void markLanternUsed(MinecraftClient mc, Track t, long now, DigHintClient.Cfg c) {
-		if (now > t.lanternUsedUntil) alert(mc, t, now);
+		if (now > t.lanternUsedUntil) {
+			alert(mc, t, now);
+			t.lanternReadyAt = now + (long) (c.lanternCooldown * 1000); // nowe uzycie -> start licznika cooldownu
+		}
 		t.lanternUsedUntil = Math.max(t.lanternUsedUntil, now + (long) (c.lanternSeconds * 1000));
 	}
 
@@ -142,7 +148,8 @@ public class RegenWatcher {
 			boolean isTarget = target != null && target.getUuid().equals(e.getKey());
 			String line = (isTarget ? "> " : "") + t.name + "  " + String.format("%.1f", t.hp / 2f) + "❤"
 					+ (now < t.lanternUsedUntil ? "  U\u017bY\u0141 LAMPIONU!" : regen ? "  REGEN!" : t.regenFx ? "  [regen]" : "")
-					+ (t.lantern ? "  [ma lampion]" : "") + (t.gliding ? "  [LECI]" : "");
+					+ (t.lantern ? "  [ma lampion]" : "") + (t.gliding ? "  [LECI]" : "")
+					+ (t.lanternReadyAt > 0 ? (now < t.lanternReadyAt ? "  lampion: " + ((t.lanternReadyAt - now + 999) / 1000) + "s" : "  lampion: GOTOWY") : "");
 			int color = regen || now < t.lanternUsedUntil ? 0xFF5555 : t.low ? 0xFFAA00 : (isTarget ? 0xFFFF55 : 0xFFFFFF);
 			ctx.drawTextWithShadow(tr, line, w - tr.getWidth(line) - 6, y, color);
 			y += 11;
@@ -153,6 +160,28 @@ public class RegenWatcher {
 			else if (regen) { prio = 2; txt = "REGENERACJA \u2013 R\u00d3\u017bD\u017bKA!"; }
 			else if (t.low && (isTarget || target == null)) { prio = 1; txt = "MA MA\u0141O HP \u2013 ATAKUJ!"; }
 			if (txt != null && (prio > alertPrio || (prio == alertPrio && isTarget))) { alertPrio = prio; alertText = txt; alertName = t.name; }
+		}
+
+		// podglad przedmiotu w rece gracza, w ktorego celujesz (nazwa + opis/lore, jesli serwer go wysyla)
+		if (DigHintClient.cfg.showTargetItem && target instanceof AbstractClientPlayerEntity tp) {
+			int iy = h / 2 + 64;
+			for (ItemStack st : new ItemStack[]{tp.getMainHandStack(), tp.getOffHandStack()}) {
+				if (st.isEmpty()) continue;
+				ctx.drawItem(st, w / 2 - 8, iy);
+				iy += 18;
+				ctx.drawCenteredTextWithShadow(tr, st.getName(), w / 2, iy, 0xFFFFFF);
+				iy += 10;
+				LoreComponent lore = st.get(DataComponentTypes.LORE);
+				if (lore != null) {
+					int n = 0;
+					for (Text line : lore.lines()) {
+						if (n++ >= 6) break;
+						ctx.drawCenteredTextWithShadow(tr, line, w / 2, iy, 0xAAAAAA);
+						iy += 10;
+					}
+				}
+				iy += 4;
+			}
 		}
 
 		if (alertName != null) {

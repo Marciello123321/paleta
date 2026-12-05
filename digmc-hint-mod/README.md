@@ -41,3 +41,9 @@ Serwer nie wysyła listy efektów innych graczy, ale wysyła **kolory cząstecze
 3. albo ma cząsteczki Regeneracji i leczy się w tempie Regeneracji 5 (≥ `regenThreshold` HP/s).
 Alarm trwa `lanternSeconds` (domyślnie 10 s – ustaw prawdziwy czas efektu lampionu) albo dopóki widać cząsteczki.
 Jeśli serwer ukrywa cząsteczki efektu, zostaje wykrywanie po tempie leczenia.
+
+## Cooldown lampionu przeciwnika i podgląd przedmiotu
+- Serwer **nie wysyła** cooldownów przedmiotów innych graczy, więc mod liczy go sam: od wykrytego użycia lampionu
+  odlicza `lanternCooldown` sekund (USTAW prawdziwy czas). Na liście w rogu: `lampion: 23s` / `lampion: GOTOWY`.
+- Gdy celujesz w gracza (`showTargetItem`), pod celownikiem widać jego przedmiot(y) w rękach: ikonę, nazwę i opis (lore).
+  Jeśli plugin serwera wpisuje cooldown w opis przedmiotu, zobaczysz go tutaj.
