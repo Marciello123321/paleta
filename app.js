@@ -468,7 +468,7 @@ function renderEq() {
   el.innerHTML = `<div class="eqhead">
       <img src="${esc(d?.avatar || 'icon.svg')}" alt="">
       <div class="who"><b>${esc(d?.name || 'Konto Steam')}</b><span>${count ? `${num(count)} przedm. · ${num(priced)} z ceną` : 'SteamID ' + esc(eq.id)}${d?.at ? ' · ' + ago(new Date(d.at)) : ''}</span></div>
-      <div class="eqsum"><small>Wartość EQ</small><b>${d && st.all.length ? money(total) : '—'}</b></div>
+      <div class="eqsum"><small>Wartość EQ</small><b id="eqTot">${d && st.all.length ? money(total) : '—'}</b></div>
     </div>
     <div class="eqbar"><button class="btn" id="eqRefresh">${eq.loading ? 'Pobieram…' : 'Odśwież'}</button><button class="btn ghost" id="eqOut">Wyloguj</button></div>
     ${eq.err ? `<div class="help" style="margin-bottom:12px"><b>${eq.err}</b><br><br>Ustaw: Steam → Profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.</div>` : ''}
@@ -483,6 +483,7 @@ function renderEq() {
         <div class="v"><b>${r.sum ? (x?.from ? 'od ' : '') + money(r.sum) : '—'}</b><small>${r.n > 1 ? r.n + ' × ' + (r.p ? money(r.p) : '') : r.sum ? '' : r.ok ? 'brak ceny' : 'nie do sprzedania'}</small></div>
       </div>`;
     }).join('')}</div>`;
+  if (d && st.all.length && total && eq.shown !== total) { eq.shown = total; countUp($('#eqTot'), total, 1200); }
   $('#eqRefresh').onclick = loadEq;
   $('#eqOut').onclick = () => { eq.id = ''; eq.data = null; eq.err = ''; delete localStorage.steamid; delete localStorage.eqcache; renderEq(); };
 }
@@ -534,10 +535,11 @@ async function renderCases() {
   const el = $('#casespage');
   if (!cs.list) { el.innerHTML = '<div class="spin"></div>'; await loadCases(); }
   if (!st.all.length) { el.innerHTML = '<div class="spin"></div><p class="muted" style="text-align:center">Wczytuję ceny…</p>'; return; }
+  if (cs.mode === 'hl') return renderHL();
   const S = cs.stats, bal = S.won - S.spent;
   const stats = `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`;
   if (!cs.cur) {
-    el.innerHTML = `<div class="cshead"><h2>Otwieranie skrzynek</h2><p class="muted">Symulator z prawdziwą zawartością i szansami z gry. Sprawdź, czy by się opłaciło – bez wydawania pieniędzy.</p></div>${stats}
+    el.innerHTML = gameSeg() + `<div class="cshead"><h2>Otwieranie skrzynek</h2><p class="muted">Symulator z prawdziwą zawartością i szansami z gry. Sprawdź, czy by się opłaciło – bez wydawania pieniędzy.</p></div>${stats}
       <div class="cslist">${cs.list.map((c, i) => { const p = st.byH.get(c.n)?.p; return `<button class="csitem" data-i="${i}" style="animation-delay:${Math.min(i, 20) * 25}ms"><img src="${caseImg(c)}" alt="" loading="lazy"><b>${esc(c.n.replace(/ Case$/, ''))}</b><span>${p != null ? money(p) : '—'}</span></button>`; }).join('')}</div>
       ${S.n ? '<button class="link" id="csReset" style="margin:18px auto;display:block">Wyzeruj statystyki</button>' : ''}`;
     return;
@@ -607,12 +609,69 @@ $('#casespage').addEventListener('click', e => {
   const r = e.target.closest('.csres'); if (r) showModal(r.dataset.h);
 });
 
+// ---------- gra: droższy czy tańszy? ----------
+const gameSeg = () => `<div class="seg" id="gseg"><button data-g="cases" class="${cs.mode !== 'hl' ? 'on' : ''}">${icon('case')}Skrzynki</button><button data-g="hl" class="${cs.mode === 'hl' ? 'on' : ''}">${icon('star')}Zgadnij cenę</button></div>`;
+cs.mode = 'cases';
+const hl = { a: null, b: null, streak: 0, best: +(localStorage.hlbest || 0), busy: false, over: false };
+let hlPool = null;
+function hlPick(not) {
+  if (!hlPool) hlPool = st.all.filter(x => x.q >= 5 && !x.est && x.p >= 1 && x.img && x.wear >= 0 && x.k !== 'sticker');
+  for (let i = 0; i < 50; i++) {
+    const y = hlPool[Math.floor(Math.random() * hlPool.length)];
+    if (!not) return y;
+    const r = y.p / not.p;
+    if (y.base !== not.base && r > .55 && r < 1.8 && Math.abs(y.p - not.p) > .5) return y; // podobne ceny = trudniej
+  }
+  return hlPool[Math.floor(Math.random() * hlPool.length)];
+}
+const hlCard = (x, show, cls = '') => `<div class="hlc ${cls}" style="--c:${x.color}"><div class="hlimg">${img(x, true)}</div>
+  <small>${esc((x.star ? '★ ' : '') + (x.weapon || CAT_NAME[x.k] || ''))}${x.stt ? ' · StatTrak™' : ''}</small><b>${esc(x.skin)}</b><span class="hlw">${WEARS[x.wear]?.[0] || ''}</span>
+  <div class="hlp">${show ? `<strong>${money(x.p)}</strong>` : '<strong class="q">? zł</strong>'}</div></div>`;
+function renderHL(anim) {
+  if (!hl.a) { hl.a = hlPick(); hl.b = hlPick(hl.a); }
+  $('#casespage').innerHTML = gameSeg() + `<div class="cshead"><h2>Droższy czy tańszy?</h2><p class="muted">Zgadnij, czy drugi skin jest droższy od pierwszego. Ile trafisz z rzędu?</p></div>
+    <div class="hlscore"><div><small>Seria</small><b id="hlS">${hl.streak}</b></div><div><small>Rekord</small><b>${hl.best}</b></div></div>
+    <div class="hlwrap${anim ? ' slide' : ''}" id="hlwrap">${hlCard(hl.a, true)}<div class="vs">VS</div>${hlCard(hl.b, false, 'b')}</div>
+    <div class="hlbtns" id="hlbtns">${hl.over ? `<button class="btn acc" id="hlAgain">Zagraj jeszcze raz</button>` : `<button class="btn up" data-g="1">▲ Droższy</button><button class="btn down" data-g="0">▼ Tańszy</button>`}</div>`;
+}
+function countUp(el, to, ms = 700) {
+  const t0 = performance.now();
+  const f = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = money(to * e); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function hlGuess(up) {
+  if (hl.busy || hl.over) return; hl.busy = true;
+  const ok = up ? hl.b.p >= hl.a.p : hl.b.p <= hl.a.p;
+  const bc = $('.hlc.b'), pe = bc.querySelector('.hlp strong');
+  pe.classList.remove('q'); countUp(pe, hl.b.p);
+  $$('#hlbtns .btn').forEach(b => b.disabled = true);
+  setTimeout(() => {
+    bc.classList.add(ok ? 'ok' : 'bad'); buzz(ok ? 15 : [40, 50, 40]);
+    if (ok) {
+      hl.streak++; if (hl.streak > hl.best) { hl.best = hl.streak; localStorage.hlbest = hl.best; }
+      $('#hlS').textContent = hl.streak; $('#hlS').classList.add('bump');
+      if (hl.streak % 5 === 0) confetti(60);
+      setTimeout(() => { hl.a = hl.b; hl.b = hlPick(hl.a); hl.busy = false; renderHL(true); }, 1000);
+    } else {
+      hl.over = true; hl.busy = false;
+      setTimeout(() => { renderHL(); toast(hl.streak >= hl.best && hl.streak ? '🏆 Nowy rekord: ' + hl.streak : 'Koniec! Seria: ' + hl.streak); }, 1100);
+    }
+  }, 750);
+}
+$('#casespage').addEventListener('click', e => {
+  const g = e.target.closest('#gseg button'); if (g) { if (cs.spinning) return; cs.mode = g.dataset.g; renderCases(); return; }
+  const b = e.target.closest('#hlbtns [data-g]'); if (b) { hlGuess(b.dataset.g === '1'); return; }
+  if (e.target.closest('#hlAgain')) { Object.assign(hl, { a: null, b: null, streak: 0, over: false }); renderHL(); }
+}, true);
+
 function showView(v) {
   document.body.dataset.view = v;
   $$('#tabs button').forEach(t => t.classList.toggle('on', t.dataset.v === v));
   if (v === 'combo') renderCombo();
   if (v === 'cases') renderCases();
   if (v === 'eq') { renderEq(); if (eq.id && (!eq.data || Date.now() - eq.data.at > 30 * 60000)) loadEq(); }
+  // płynne wejście nowej zakładki
+  document.body.classList.remove('vin'); void document.body.offsetWidth; document.body.classList.add('vin');
   setHH(); scrollTo({ top: 0 });
 }
 // powrót z logowania Steam
@@ -633,6 +692,11 @@ const setHH = () => document.documentElement.style.setProperty('--hh', $('#top')
 addEventListener('resize', setHH);
 
 // ---------- start ----------
+function hideSplash() {
+  const sp = $('#splash'); if (!sp || sp.classList.contains('out')) return;
+  setTimeout(() => sp.classList.add('out'), Math.max(0, 1000 - performance.now()));
+}
+setTimeout(hideSplash, 4000);
 async function init() {
   renderFilters(); setHH();
   $('#grid').innerHTML = '<div class="skel"></div>'.repeat(8);
@@ -644,7 +708,7 @@ async function init() {
     const all = j.items.map(parse); fixPrices(all);
     st.all = mergePhases(all);
     st.byH = new Map(st.all.map(x => [x.h, x]));
-    st.updated = j.updated; st.source = j.source;
+    st.updated = j.updated; st.source = j.source; hideSplash();
     apply();
     if (document.body.dataset.view === 'combo') renderCombo();
     if (document.body.dataset.view === 'eq') renderEq();
