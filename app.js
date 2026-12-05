@@ -124,6 +124,9 @@ $('#reset').addEventListener('click', () => {
 $('#filterBtn').addEventListener('click', () => { $('#filters').classList.add('open'); openOverlay('filters', () => $('#filters').classList.remove('open')); });
 $('#closeF').addEventListener('click', closeOverlay);
 
+// dopasowanie od początku wyrazu ("ak" nie trafia w "StatTrak"), plus popularne skróty
+const ALIAS = { deagle: 'desert eagle', usp: 'usp-s', m4: 'm4a', kara: 'karambit', motylek: 'butterfly', bayo: 'bayonet', st: 'stattrak', dl: 'dragon lore' };
+const wordRx = words => words.map(w => new RegExp('(^|[^a-z0-9])' + (ALIAS[w] || w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 // ---------- lista ----------
 const rk = x => (x.k === 'knife' || x.k === 'gloves') ? 7 : x.rar;
 const SORTS = {
@@ -135,14 +138,14 @@ const SORTS = {
 };
 function apply() {
   if (!st.all.length) return;
-  const cat = CATS[st.cat][1], words = st.q.split(/\s+/).filter(Boolean);
+  const cat = CATS[st.cat][1], words = wordRx(st.q.split(/\s+/).filter(Boolean));
   st.list = st.all.filter(x =>
     (!cat || (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) &&
     (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
     (!st.rar.size || st.rar.has(x.rar)) &&
     (!(st.min >= 0) || x.p >= st.min) && (!(st.max >= 0) || x.p <= st.max) &&
-    words.every(w => x.search.includes(w))
+    words.every(w => w.test(x.search))
   ).sort(SORTS[st.sort] || SORTS.pop);
   st.shown = PAGE;
   draw();
@@ -239,6 +242,7 @@ function showModal(h) {
     </div>
     ${x.phases ? `<div class="vh">Fazy / warianty (${x.phases.length})</div><div class="vars">${x.phases.map(f => `<div class="var"><i style="background:${x.color}"></i><span>${esc(f.name)} · ${ofert(f.q)}</span><b>${f.est ? '≈ ' : ''}${money(f.p)}</b></div>`).join('')}</div>` : ''}
     ${same.length > 1 ? `<div class="vh">Wszystkie stany</div><div class="vars">${same.map(v => `<button class="var${v.h === x.h ? ' cur' : ''}" data-h="${esc(v.h)}"><i style="background:${WEARS[v.wear][2]}"></i><span>${WEARS[v.wear][0]}</span><b>${v.from ? 'od ' : ''}${v.est ? '≈ ' : ''}${money(v.p)}</b></button>`).join('')}</div>` : ''}
+    <div class="myeq" data-h="${esc(x.h)}">${MY[x.h] ? `<span>${icon('case')}W Moim EQ</span><div class="stepper"><button data-mm="-1">−</button><span>${MY[x.h]}</span><button data-mm="1">+</button></div>` : `<button class="btn ghost" data-mm="1">${icon('case')}Mam to w EQ</button>`}</div>
     ${x.k === 'knife' || x.k === 'gloves' ? `<button class="btn acc" id="animBtn">${icon('play')}Zobacz inspect</button>` : ''}
     <a class="btn ghost" target="_blank" rel="noopener" href="https://steamcommunity.com/market/listings/730/${encodeURIComponent(x.h)}">${icon('steam')}Zobacz na rynku Steam</a>`;
   $('.sheet').scrollTop = 0;
@@ -246,6 +250,8 @@ function showModal(h) {
   const ab = $('#animBtn'); if (ab) ab.onclick = () => openViewer(x);
 }
 $('#modalBody').addEventListener('click', e => {
+  const mm = e.target.closest('[data-mm]');
+  if (mm) { const h = mm.closest('.myeq').dataset.h, r = mm.getBoundingClientRect(); const was = MY[h]; myAdd(h, +mm.dataset.mm); if (!was) { heartBurst(r.left + r.width / 2, r.top + r.height / 2); toast('Dodano do Moje EQ'); } const sc = $('.sheet').scrollTop; showModal(h); $('.sheet').scrollTop = sc; if (document.body.dataset.view === 'eq') renderManual(); return; }
   const f = e.target.closest('#mfav'); if (f) { const r = f.getBoundingClientRect(); setFav(f.dataset.h, !FAV.has(f.dataset.h), r.left + r.width / 2, r.top + r.height / 2, true); return; } const v = e.target.closest('.var'); if (v && !v.classList.contains('cur')) showModal(v.dataset.h); });
 $('#closeModal').addEventListener('click', closeOverlay);
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeOverlay(); });
@@ -435,12 +441,48 @@ async function loadEq() {
     eq.data = { at: Date.now(), total, items: [...items.values()], ...prof };
     try { localStorage.eqcache = JSON.stringify(eq.data); } catch (e) {}
   } catch (e) {
-    eq.err = 'Nie udało się pobrać ekwipunku. Najczęściej to znaczy, że ekwipunek jest prywatny albo Steam chwilowo blokuje zapytania – spróbuj za minutę.';
+    eq.err = 'Nie udało się pobrać ekwipunku. Najczęściej to znaczy, że ekwipunek jest prywatny (Steam nie pokazuje go innym stronom nawet po zalogowaniu) albo Steam chwilowo blokuje zapytania. Możesz dodać skiny ręcznie poniżej.';
   }
   eq.loading = false; renderEq();
 }
+// ręczne EQ – działa przy prywatnym profilu Steam
+const MY = JSON.parse(localStorage.myeq || '{}');
+const saveMy = () => { localStorage.myeq = JSON.stringify(MY); };
+function myAdd(h, d) {
+  MY[h] = Math.max(0, (MY[h] || 0) + d); if (!MY[h]) delete MY[h]; saveMy(); buzz(8);
+}
+function renderManual(focus) {
+  const el = $('#eqMan'); if (!el) return;
+  const rows = Object.entries(MY).map(([h, n]) => ({ x: st.byH.get(h), h, n })).filter(r => r.x).sort((a, b) => b.x.p * b.n - a.x.p * a.n);
+  const total = rows.reduce((a, r) => a + r.x.p * r.n, 0), cnt = rows.reduce((a, r) => a + r.n, 0);
+  el.innerHTML = `<div class="manhead"><div><h3>${icon('case')}Moje EQ – dodane ręcznie</h3><span class="muted small">${cnt ? num(cnt) + ' szt.' : 'Działa też przy prywatnym profilu Steam'}</span></div><b id="manTot">${money(total)}</b></div>
+    <div class="mansearch"><svg class="ic"><use href="#i-all"/></svg><input id="manQ" type="search" placeholder="Wyszukaj swój skin i dodaj, np. AK-47 Redline FT" autocomplete="off" enterkeyhint="search"></div>
+    <div class="manres" id="manRes"></div>
+    <div class="eqlist">${rows.map((r, i) => `<div class="eqrow man" style="--c:${r.x.color};animation-delay:${Math.min(i, 15) * 25}ms" data-h="${esc(r.h)}">
+      ${img(r.x)}<div class="n"><small>${esc((r.x.star ? '★ ' : '') + (r.x.weapon || CAT_NAME[r.x.k] || ''))}${r.x.stt ? ' · ST™' : ''}</small><b>${esc(r.x.skin)}</b><span class="muted small">${WEARS[r.x.wear]?.[0] || ''}</span></div>
+      <div class="v"><b>${(r.x.from ? 'od ' : '') + money(r.x.p * r.n)}</b><div class="stepper"><button data-my="-1" aria-label="Mniej">−</button><span>${r.n}</span><button data-my="1" aria-label="Więcej">+</button></div></div></div>`).join('')}</div>
+    ${cnt ? '' : '<p class="muted small" style="text-align:center;margin:14px 0 0">Możesz też dodawać skiny przyciskiem „Mam to w EQ” w oknie każdego skina.</p>'}`;
+  if (focus) $('#manQ').focus();
+}
+function manSearch(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), box = $('#manRes');
+  if (!words.length) { box.innerHTML = ''; return; }
+  const WS = { fn: 0, mw: 1, ft: 2, ww: 3, bs: 4 };
+  const wear = words.map(w => WS[w]).find(v => v != null), rest = words.filter(w => WS[w] == null);
+  const rx = wordRx(rest), res = st.all.filter(x => rx.every(w => w.test(x.search)) && (wear == null || x.wear === wear)).sort(SORTS.pop).slice(0, 8);
+  box.innerHTML = res.map(x => `<button class="mr" data-add="${esc(x.h)}" style="--c:${x.color}">${img(x)}<span><small>${esc((x.star ? '★ ' : '') + (x.weapon || ''))}${x.stt ? ' · ST™' : ''}</small><b>${esc(x.skin)}</b><i>${WEARS[x.wear]?.[1] || ''} · ${money(x.p)}</i></span><em>+</em></button>`).join('') || '<p class="muted small" style="padding:8px">Nic nie znalazłem</p>';
+}
+$('#eqpage').addEventListener('input', debounce(e => { if (e.target.id === 'manQ') manSearch(e.target.value); }, 150));
+$('#eqpage').addEventListener('click', e => {
+  const a = e.target.closest('[data-add]');
+  if (a) { const r = a.getBoundingClientRect(); myAdd(a.dataset.add, 1); heartBurst(r.right - 24, r.top + r.height / 2); toast('Dodano do Moje EQ'); const q = $('#manQ').value; renderManual(); $('#manQ').value = q; manSearch(q); return; }
+  const m = e.target.closest('[data-my]');
+  if (m) { e.stopPropagation(); const row = m.closest('.eqrow'); myAdd(row.dataset.h, +m.dataset.my); renderManual(); return; }
+  if (e.target.closest('#goMan')) { $('#manQ')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#manQ')?.focus(), 400); }
+}, true);
 function renderEq() {
-  const el = $('#eqpage');
+  $('#eqpage').innerHTML = '<div id="eqSteam"></div><div id="eqMan"></div>'; renderManual();
+  const el = $('#eqSteam');
   if (!eq.id) {
     el.innerHTML = `<div class="eqlogin">
       <div class="eqbig">${icon('case')}</div>
@@ -450,7 +492,8 @@ function renderEq() {
       <div class="or">albo</div>
       <form id="eqForm"><input id="eqIn" placeholder="Link do profilu Steam lub SteamID" autocomplete="off"><button class="btn">OK</button></form>
       <p class="muted small" id="eqMsg" style="margin:10px 0 0"></p>
-      <div class="help"><b>Ekwipunek musi być publiczny.</b><br>Steam → Twój profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.<br><br>Logowanie odbywa się na oficjalnej stronie Steam – aplikacja nie widzi Twojego hasła, dostaje tylko numer konta.</div>
+      <button class="btn ghost" id="goMan" style="margin-top:10px">${icon('case')}Mam prywatny profil – dodam skiny ręcznie</button>
+      <div class="help"><b>Logowanie Steam działa tylko z publicznym ekwipunkiem.</b> Steam nie pokazuje prywatnego ekwipunku żadnej innej stronie, nawet po zalogowaniu (logowanie daje tylko numer konta). Masz prywatny profil? Dodaj skiny ręcznie poniżej.<br><br><br>Steam → Twój profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.<br><br>Logowanie odbywa się na oficjalnej stronie Steam – aplikacja nie widzi Twojego hasła, dostaje tylko numer konta.</div>
     </div>`;
     $('#steamLogin').onclick = steamLogin;
     $('#eqForm').onsubmit = async e => {
