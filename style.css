@@ -437,6 +437,12 @@ body.vin .layout,body.vin .combopage,body.vin .casespage,body.vin .eqpage{animat
 .myeq>span{display:flex;align-items:center;gap:7px;font-weight:700;color:#22ff88}.myeq .stepper{margin:0}.myeq .stepper button{width:36px;height:34px}
 .myeq .btn{margin:0}
 
+.eqtags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.eqtags .tag,.eqtags .wb{font-size:10px;padding:1px 6px}.eqtags .wl{font-size:11px;color:var(--muted)}
+.eqbd{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:12px}
+.eqbd div{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:8px 10px;animation:in .4s var(--ease) both}
+.eqbd small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}.eqbd i{width:7px;height:7px;border-radius:2px;background:var(--c);transform:rotate(45deg)}
+.eqbd b{display:block;font-size:15px}.eqbd span{font-size:12px;color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
+
 /* powiadomienie */
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:100;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#fff;color:#000;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px;transition:opacity .25s,transform .35s var(--ease)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -459,6 +465,7 @@ body.vin .layout,body.vin .combopage,body.vin .casespage,body.vin .eqpage{animat
   @keyframes up{from{transform:translateY(100%)}}
   .cpanel{position:static}.combolist{grid-template-columns:1fr}
   .tabs button{padding:7px 9px;font-size:13px}.brand{font-size:19px}.brand .badge{display:none}
+  .eqbd{grid-template-columns:repeat(2,1fr)}
   .casespage{padding:12px 12px 40px}.mlive b{font-size:12px}.qty button{min-width:0;flex:1 0 21%;padding:8px 4px}.csstats b{font-size:12px}.csstats div{padding:8px 4px}.cslist{grid-template-columns:repeat(2,1fr)}.csgrid{grid-template-columns:repeat(2,1fr)}.sotd-t b{font-size:16px}
 }
 @media (max-width:430px){.brand{font-size:0;gap:0;flex:0 0 auto}.bar:first-child{justify-content:space-between}

@@ -25,9 +25,10 @@ const iconOf = url => (url || '').startsWith(CDN) ? { i: url.slice(CDN.length) }
 const SHOTGUN = /^(Nova|XM1014|Sawed-Off|MAG-7)$/;
 
 async function quick() {
-  const [sp, skins, stickers, crates, agents] = await Promise.all([
+  const [sp, skins, stickers, crates, agents, ...extra] = await Promise.all([
     getJson('https://api.skinport.com/v1/items?app_id=730&currency=PLN&tradable=0'),
-    getJson(DB + 'skins_not_grouped.json'), getJson(DB + 'stickers.json'), getJson(DB + 'crates.json'), getJson(DB + 'agents.json')
+    getJson(DB + 'skins_not_grouped.json'), getJson(DB + 'stickers.json'), getJson(DB + 'crates.json'), getJson(DB + 'agents.json'),
+    ...['patches', 'graffiti', 'music_kits', 'keychains', 'keys', 'collectibles', 'tools'].map(f => getJson(DB + f + '.json'))
   ]);
   if (!sp) return [];
   const meta = new Map();
@@ -39,9 +40,13 @@ async function quick() {
   for (const s of stickers || []) meta.set(s.market_hash_name && s.market_hash_name !== 'None' ? s.market_hash_name : s.name, { k: 'sticker', c: s.rarity?.color || '', t: s.rarity?.name || '', img: s.image });
   for (const s of crates || []) if (['Case', 'Souvenir'].includes(s.type)) meta.set(s.market_hash_name || s.name, { k: 'case', c: s.rarity?.color || '', t: 'Container', img: s.image });
   for (const s of agents || []) meta.set(s.market_hash_name || s.name, { k: 'agent', c: s.rarity?.color || '', t: s.rarity?.name || '', img: s.image });
+  // reszta: naszywki, graffiti, music kity, breloki, klucze, kapsuły, narzędzia itd.
+  const other = (s, t) => { const h = s.market_hash_name && s.market_hash_name !== 'None' ? s.market_hash_name : s.name; if (h && !meta.has(h)) meta.set(h, { k: 'other', c: s.rarity?.color || '', t: t || s.rarity?.name || '', img: s.image }); };
+  for (const list of extra) for (const s of list || []) other(s);
+  for (const s of crates || []) other(s, s.type || 'Container');
   const out = [];
   for (const x of sp.sort((a, b) => (b.quantity || 0) - (a.quantity || 0))) {
-    const m = meta.get(x.market_hash_name);
+    const m = meta.get(x.market_hash_name) || { k: 'other', c: '', t: '' };
     // cena rynkowa (szacunek Skinport, bliski cenom ze Steam); najtańsza oferta bywa absurdalna przy pojedynczych sztukach
     const price = x.suggested_price || x.median_price || x.min_price || null;
     if (!m || !price) continue;

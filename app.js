@@ -3,9 +3,9 @@
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
-const CATS = [['Wszystko', null, 'all'], ['Noże', 'knife', 'knife'], ['Rękawiczki', 'gloves', 'gloves'], ['Karabiny', 'rifle', 'rifle'], ['Pistolety', 'pistol', 'pistol'], ['SMG', 'smg', 'smg'], ['Strzelby', 'shotgun', 'shotgun'], ['Ciężkie', 'mg', 'mg'], ['Naklejki', 'sticker', 'sticker'], ['Skrzynki', 'case', 'case'], ['Agenci', 'agent', 'agent'], ['Ulubione', 'fav', 'heart']];
+const CATS = [['Wszystko', null, 'all'], ['Noże', 'knife', 'knife'], ['Rękawiczki', 'gloves', 'gloves'], ['Karabiny', 'rifle', 'rifle'], ['Pistolety', 'pistol', 'pistol'], ['SMG', 'smg', 'smg'], ['Strzelby', 'shotgun', 'shotgun'], ['Ciężkie', 'mg', 'mg'], ['Naklejki', 'sticker', 'sticker'], ['Skrzynki', 'case', 'case'], ['Agenci', 'agent', 'agent'], ['Inne', 'other', 'sticker'], ['Ulubione', 'fav', 'heart']];
 const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const CAT_NAME = { knife: 'Nóż', gloves: 'Rękawiczki', rifle: 'Karabin', pistol: 'Pistolet', smg: 'SMG', shotgun: 'Strzelba', mg: 'Karabin maszynowy', sticker: 'Naklejka', case: 'Skrzynka', agent: 'Agent' };
+const CAT_NAME = { knife: 'Nóż', gloves: 'Rękawiczki', rifle: 'Karabin', pistol: 'Pistolet', smg: 'SMG', shotgun: 'Strzelba', mg: 'Karabin maszynowy', sticker: 'Naklejka', case: 'Skrzynka', agent: 'Agent', other: 'Inne' };
 const WEARS = [['Factory New', 'FN', '#22ff88', 'Prosto z fabryki'], ['Minimal Wear', 'MW', '#b6ff2e', 'Lekko znoszone'], ['Field-Tested', 'FT', '#ffd60a', 'Po terenie'], ['Well-Worn', 'WW', '#ff8a1f', 'Znoszone'], ['Battle-Scarred', 'BS', '#ff3d4f', 'Zniszczone']];
 const WEAR_POS = [3.5, 11, 26, 41.5, 72];
 const QUALS = ['Wszystkie', 'StatTrak™', 'Souvenir', '★ Noże i rękawice'];
@@ -140,7 +140,7 @@ function apply() {
   if (!st.all.length) return;
   const cat = CATS[st.cat][1], words = wordRx(st.q.split(/\s+/).filter(Boolean));
   st.list = st.all.filter(x =>
-    (!cat || (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) &&
+    (!cat ? (x.k !== 'other' || words.length) : (cat === 'fav' ? FAV.has(x.h) : x.k === cat)) &&
     (!st.wear.size || st.wear.has(x.wear)) &&
     (st.qual === 0 || (st.qual === 1 && x.stt) || (st.qual === 2 && x.sv) || (st.qual === 3 && x.star)) &&
     (!st.rar.size || st.rar.has(x.rar)) &&
@@ -532,18 +532,37 @@ function renderEq() {
     ${eq.err ? `<div class="help" style="margin-bottom:12px"><b>${eq.err}</b><br><br>Ustaw: Steam → Profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.</div>` : ''}
     ${eq.loading && !rows.length ? '<div class="spin"></div><p class="muted" style="text-align:center">Pobieram ekwipunek ze Steam…</p>' : ''}
     ${!eq.loading && d && !rows.length && !eq.err ? '<div class="empty"><h3>Pusty ekwipunek CS2</h3>Nie ma tu żadnych przedmiotów.</div>' : ''}
+    ${rows.length ? eqBreakdown(rows) : ''}
     <div class="eqlist">${rows.map((r, i) => {
-      const x = r.x, img = r.icon ? CDN + r.icon + '/120fx90f' : x?.img || '';
-      const parts = r.h.split(' | ');
+      const x = r.x, img = r.icon ? CDN + r.icon + '/120fx90f' : x?.img || '', q = parse({ h: r.h });
+      const tags = (q.stt ? '<span class="tag st">StatTrak™</span>' : '') + (q.sv ? '<span class="tag sv">Souvenir</span>' : '') + (q.wear >= 0 ? `<span class="wb" style="--w:${WEARS[q.wear][2]}">${WEARS[q.wear][1]}</span>` : '');
       return `<div class="eqrow${r.sum ? '' : ' np'}" style="--c:${x?.color || r.c || '#2c2c35'};animation-delay:${Math.min(i, 15) * 25}ms" data-h="${esc(r.h)}">
         ${img ? `<img src="${img}" alt="" loading="lazy">` : ''}
-        <div class="n"><small>${esc(parts.length > 1 ? parts[0] : (x ? CAT_NAME[x.k] || '' : ''))}</small><b>${esc(parts.length > 1 ? parts.slice(1).join(' | ') : r.h)}</b></div>
+        <div class="n"><small>${esc((q.star ? '★ ' : '') + (q.weapon || (x ? CAT_NAME[x.k] || '' : '')))}</small><b>${esc(q.skin)}</b>${tags ? `<div class="eqtags">${tags}${q.wear >= 0 ? `<span class="wl">${WEARS[q.wear][0]}</span>` : ''}</div>` : ''}</div>
         <div class="v"><b>${r.sum ? (x?.from ? 'od ' : '') + money(r.sum) : '—'}</b><small>${r.n > 1 ? r.n + ' × ' + (r.p ? money(r.p) : '') : r.sum ? '' : r.ok ? 'brak ceny' : 'nie do sprzedania'}</small></div>
       </div>`;
     }).join('')}</div>`;
   if (d && st.all.length && total && eq.shown !== total) { eq.shown = total; countUp($('#eqTot'), total, 1200); }
   $('#eqRefresh').onclick = loadEq;
   $('#eqOut').onclick = () => { eq.id = ''; eq.data = null; eq.err = ''; delete localStorage.steamid; delete localStorage.eqcache; renderEq(); };
+}
+// podsumowanie EQ: StatTrak, stany, rodzaje
+function eqBreakdown(rows) {
+  const g = new Map(), add = (key, label, color, r) => { const o = g.get(key) || g.set(key, { label, color, n: 0, v: 0 }).get(key); o.n += r.n; o.v += r.sum; };
+  for (const r of rows) {
+    const q = parse({ h: r.h }), k = r.x?.k;
+    if (q.stt) add('st', 'StatTrak™', '#ff7a1a', r);
+    if (q.sv) add('sv', 'Souvenir', '#ffd60a', r);
+    if (q.wear >= 0) add('w' + q.wear, WEARS[q.wear][0], WEARS[q.wear][2], r);
+    if (k === 'knife') add('knife', 'Noże', '#ffb21f', r);
+    if (k === 'gloves') add('gloves', 'Rękawice', '#ffb21f', r);
+    if (k === 'agent') add('agent', 'Agenci', '#9d4dff', r);
+    if (k === 'case' || /Case$|Capsule$|Terminal$/.test(r.h)) add('case', 'Skrzynki / kapsuły', '#8a8a95', r);
+    if (k === 'sticker' || /^(Sticker|Patch)/.test(r.h)) add('st2', 'Naklejki / naszywki', '#4aa3ff', r);
+    if (!r.ok) add('nm', 'Nie do sprzedania', '#55555f', r);
+  }
+  const order = ['st', 'sv', 'w0', 'w1', 'w2', 'w3', 'w4', 'knife', 'gloves', 'agent', 'case', 'st2', 'nm'];
+  return `<div class="eqbd">${order.filter(k => g.has(k)).map(k => { const o = g.get(k); return `<div style="--c:${o.color}"><small><i></i>${o.label}</small><b>${num(o.n)} szt.</b><span>${o.v ? money(o.v) : '—'}</span></div>`; }).join('')}</div>`;
 }
 function setSteam(id) {
   if (id !== eq.id) { eq.data = null; delete localStorage.eqcache; }
