@@ -1,0 +1,43 @@
+{
+  "key.mymod.open": "Otwórz ustawienia",
+  "key.categories.mymod": "MyMod",
+
+  "gui.mymod.title": "MyMod",
+  "gui.mymod.subtitle": "Ustawienia",
+  "gui.mymod.hint.1": "Tab: nawigacja",
+  "gui.mymod.hint.2": "Esc: zamknij",
+
+  "gui.mymod.tab.general": "Ogólne",
+  "gui.mymod.tab.general.desc": "Podstawowe funkcje moda",
+  "gui.mymod.tab.appearance": "Wygląd",
+  "gui.mymod.tab.appearance.desc": "Wygląd i animacje interfejsu",
+  "gui.mymod.tab.advanced": "Zaawansowane",
+  "gui.mymod.tab.advanced.desc": "Opcjonalne moduły (przewijana lista)",
+
+  "gui.mymod.hud": "Nakładka HUD",
+  "gui.mymod.hud.desc": "Pokaż nakładkę w grze",
+  "gui.mymod.coords": "Pokaż współrzędne",
+  "gui.mymod.coords.desc": "Wyświetlaj XYZ na nakładce",
+  "gui.mymod.opacity": "Krycie HUD",
+  "gui.mymod.opacity.desc": "Przezroczystość nakładki",
+  "gui.mymod.tag": "Nazwa wyświetlana",
+  "gui.mymod.tag.desc": "Co najmniej 3 znaki",
+  "gui.mymod.tag.placeholder": "Wpisz nazwę...",
+
+  "gui.mymod.animations": "Płynne animacje",
+  "gui.mymod.animations.desc": "Animuj hover, przełączniki i przewijanie",
+  "gui.mymod.animspeed": "Szybkość animacji",
+  "gui.mymod.animspeed.desc": "Szybsze lub wolniejsze przejścia",
+  "gui.mymod.dim": "Przyciemnij tło",
+  "gui.mymod.dim.desc": "Zaciemnij grę za oknem",
+  "gui.mymod.compact": "Tryb kompaktowy",
+  "gui.mymod.compact.desc": "Gęstsze odstępy na nakładce",
+
+  "gui.mymod.module": "Moduł %s",
+  "gui.mymod.module.desc": "Kliknij, aby włączyć lub wyłączyć",
+
+  "gui.mymod.save": "Zapisz",
+  "gui.mymod.cancel": "Anuluj",
+  "gui.mymod.saved": "Zapisano ustawienia",
+  "gui.mymod.error.tag": "Nazwa: min. 3 znaki"
+}

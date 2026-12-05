@@ -1,0 +1,43 @@
+{
+  "key.mymod.open": "Open settings",
+  "key.categories.mymod": "MyMod",
+
+  "gui.mymod.title": "MyMod",
+  "gui.mymod.subtitle": "Settings",
+  "gui.mymod.hint.1": "Tab: navigate",
+  "gui.mymod.hint.2": "Esc: close",
+
+  "gui.mymod.tab.general": "General",
+  "gui.mymod.tab.general.desc": "Core features of the mod",
+  "gui.mymod.tab.appearance": "Appearance",
+  "gui.mymod.tab.appearance.desc": "Look and motion of the interface",
+  "gui.mymod.tab.advanced": "Advanced",
+  "gui.mymod.tab.advanced.desc": "Optional modules (scrollable list)",
+
+  "gui.mymod.hud": "HUD overlay",
+  "gui.mymod.hud.desc": "Show the in-game overlay",
+  "gui.mymod.coords": "Show coordinates",
+  "gui.mymod.coords.desc": "Display XYZ on the overlay",
+  "gui.mymod.opacity": "HUD opacity",
+  "gui.mymod.opacity.desc": "Transparency of the overlay",
+  "gui.mymod.tag": "Display name",
+  "gui.mymod.tag.desc": "At least 3 characters",
+  "gui.mymod.tag.placeholder": "Type a name...",
+
+  "gui.mymod.animations": "Smooth animations",
+  "gui.mymod.animations.desc": "Animate hover, toggles and scrolling",
+  "gui.mymod.animspeed": "Animation speed",
+  "gui.mymod.animspeed.desc": "Faster or slower transitions",
+  "gui.mymod.dim": "Dim background",
+  "gui.mymod.dim.desc": "Darken the game behind the window",
+  "gui.mymod.compact": "Compact mode",
+  "gui.mymod.compact.desc": "Use denser spacing in the overlay",
+
+  "gui.mymod.module": "Module %s",
+  "gui.mymod.module.desc": "Click to enable or disable",
+
+  "gui.mymod.save": "Save",
+  "gui.mymod.cancel": "Cancel",
+  "gui.mymod.saved": "Settings saved",
+  "gui.mymod.error.tag": "Name needs 3+ characters"
+}
