@@ -333,13 +333,148 @@ $('#budgetNum').addEventListener('input', e => { const v = +e.target.value; if (
 $('#rifleChk').addEventListener('click', () => { cmb.rifle = !cmb.rifle; renderCombo(); });
 $('#comboList').addEventListener('click', e => { const t = e.target.closest('.ctile'); if (t) showModal(t.dataset.h); });
 
+// ---------- moje eq (ekwipunek Steam) ----------
+// Steam nie pozwala stronom czytać ekwipunku bezpośrednio, więc idziemy przez publiczne pośredniki.
+const PROXIES = [
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u)
+];
+async function viaProxy(url, kind = 'json') {
+  let last;
+  for (const mk of PROXIES) {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+      const r = await fetch(mk(url), { signal: c.signal }); clearTimeout(t);
+      const txt = await r.text();
+      if (kind === 'json') { const j = JSON.parse(txt); if (j && (j.assets || j.success === 1 || j.total_inventory_count === 0)) return j; last = j; continue; }
+      if (txt.includes('<steamID64>') || txt.includes('<profile>')) return txt;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('brak odpowiedzi');
+}
+const eq = { id: localStorage.steamid || '', data: JSON.parse(localStorage.eqcache || 'null'), loading: false, err: '' };
+function steamLogin() {
+  const back = location.origin + location.pathname;
+  const p = new URLSearchParams({
+    'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup',
+    'openid.return_to': back + '?steam=1', 'openid.realm': back,
+    'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select'
+  });
+  location.href = 'https://steamcommunity.com/openid/login?' + p;
+}
+async function resolveId(txt) {
+  txt = txt.trim();
+  let m = txt.match(/(7656119\d{10})/); if (m) return m[1];
+  m = txt.match(/steamcommunity\.com\/id\/([^/?#\s]+)/i) || txt.match(/^([\w-]{2,32})$/);
+  if (!m) throw new Error('Nie rozpoznaję tego linku');
+  const x = await viaProxy(`https://steamcommunity.com/id/${m[1]}/?xml=1`, 'xml');
+  const id = (x.match(/<steamID64>(\d+)<\/steamID64>/) || [])[1];
+  if (!id) throw new Error('Nie znalazłem takiego profilu');
+  return id;
+}
+async function loadEq() {
+  if (!eq.id || eq.loading) return;
+  eq.loading = true; eq.err = ''; renderEq();
+  try {
+    const items = new Map(); let start = '', total = 0;
+    for (let page = 0; page < 5; page++) {
+      const j = await viaProxy(`https://steamcommunity.com/inventory/${eq.id}/730/2?l=english&count=2000${start ? '&start_assetid=' + start : ''}`);
+      total = j.total_inventory_count || 0;
+      const desc = new Map((j.descriptions || []).map(d => [d.classid + '_' + d.instanceid, d]));
+      for (const a of j.assets || []) {
+        const d = desc.get(a.classid + '_' + a.instanceid); if (!d) continue;
+        const h = d.market_hash_name, o = items.get(h);
+        if (o) o.n += +a.amount || 1;
+        else items.set(h, { h, n: +a.amount || 1, icon: d.icon_url, c: d.name_color ? '#' + d.name_color : '', ok: !!d.marketable, name: d.name });
+      }
+      if (!j.more_items || !j.last_assetid) break;
+      start = j.last_assetid;
+    }
+    let prof = {};
+    try {
+      const x = await viaProxy(`https://steamcommunity.com/profiles/${eq.id}/?xml=1`, 'xml');
+      prof = { name: (x.match(/<steamID><!\[CDATA\[(.*?)\]\]>/) || [])[1], avatar: (x.match(/<avatarMedium><!\[CDATA\[(.*?)\]\]>/) || [])[1] };
+    } catch (e) {}
+    eq.data = { at: Date.now(), total, items: [...items.values()], ...prof };
+    try { localStorage.eqcache = JSON.stringify(eq.data); } catch (e) {}
+  } catch (e) {
+    eq.err = 'Nie udało się pobrać ekwipunku. Najczęściej to znaczy, że ekwipunek jest prywatny albo Steam chwilowo blokuje zapytania – spróbuj za minutę.';
+  }
+  eq.loading = false; renderEq();
+}
+function renderEq() {
+  const el = $('#eqpage');
+  if (!eq.id) {
+    el.innerHTML = `<div class="eqlogin">
+      <div class="eqbig">${icon('case')}</div>
+      <h2>Ile jest warte moje EQ?</h2>
+      <p class="muted">Połącz konto Steam, a policzę wartość wszystkich Twoich skinów CS2.</p>
+      <button class="btn steambtn" id="steamLogin">${icon('agent')}Zaloguj przez Steam</button>
+      <div class="or">albo</div>
+      <form id="eqForm"><input id="eqIn" placeholder="Link do profilu Steam lub SteamID" autocomplete="off"><button class="btn">OK</button></form>
+      <p class="muted small" id="eqMsg" style="margin:10px 0 0"></p>
+      <div class="help"><b>Ekwipunek musi być publiczny.</b><br>Steam → Twój profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.<br><br>Logowanie odbywa się na oficjalnej stronie Steam – aplikacja nie widzi Twojego hasła, dostaje tylko numer konta.</div>
+    </div>`;
+    $('#steamLogin').onclick = steamLogin;
+    $('#eqForm').onsubmit = async e => {
+      e.preventDefault(); const msg = $('#eqMsg'); msg.textContent = 'Szukam profilu…';
+      try { setSteam(await resolveId($('#eqIn').value)); } catch (er) { msg.textContent = er.message || 'Nie udało się'; }
+    };
+    return;
+  }
+  const d = eq.data;
+  const rows = (d?.items || []).map(it => {
+    const x = st.byH.get(it.h);
+    return { ...it, x, p: x?.p ?? null, sum: x?.p ? x.p * it.n : 0 };
+  }).sort((a, b) => b.sum - a.sum || (b.ok - a.ok));
+  const total = rows.reduce((s, r) => s + r.sum, 0), priced = rows.filter(r => r.sum).reduce((s, r) => s + r.n, 0), count = rows.reduce((s, r) => s + r.n, 0);
+  el.innerHTML = `<div class="eqhead">
+      <img src="${esc(d?.avatar || 'icon.svg')}" alt="">
+      <div class="who"><b>${esc(d?.name || 'Konto Steam')}</b><span>${count ? `${num(count)} przedm. · ${num(priced)} z ceną` : 'SteamID ' + esc(eq.id)}${d?.at ? ' · ' + ago(new Date(d.at)) : ''}</span></div>
+      <div class="eqsum"><small>Wartość EQ</small><b>${d && st.all.length ? money(total) : '—'}</b></div>
+    </div>
+    <div class="eqbar"><button class="btn" id="eqRefresh">${eq.loading ? 'Pobieram…' : 'Odśwież'}</button><button class="btn ghost" id="eqOut">Wyloguj</button></div>
+    ${eq.err ? `<div class="help" style="margin-bottom:12px"><b>${eq.err}</b><br><br>Ustaw: Steam → Profil → Edytuj profil → Ustawienia prywatności → <b>Ekwipunek: Publiczny</b>.</div>` : ''}
+    ${eq.loading && !rows.length ? '<div class="spin"></div><p class="muted" style="text-align:center">Pobieram ekwipunek ze Steam…</p>' : ''}
+    ${!eq.loading && d && !rows.length && !eq.err ? '<div class="empty"><h3>Pusty ekwipunek CS2</h3>Nie ma tu żadnych przedmiotów.</div>' : ''}
+    <div class="eqlist">${rows.map((r, i) => {
+      const x = r.x, img = r.icon ? CDN + r.icon + '/120fx90f' : x?.img || '';
+      const parts = r.h.split(' | ');
+      return `<div class="eqrow${r.sum ? '' : ' np'}" style="--c:${x?.color || r.c || '#2c2c35'};animation-delay:${Math.min(i, 15) * 25}ms" data-h="${esc(r.h)}">
+        ${img ? `<img src="${img}" alt="" loading="lazy">` : ''}
+        <div class="n"><small>${esc(parts.length > 1 ? parts[0] : (x ? CAT_NAME[x.k] || '' : ''))}</small><b>${esc(parts.length > 1 ? parts.slice(1).join(' | ') : r.h)}</b></div>
+        <div class="v"><b>${r.sum ? (x?.from ? 'od ' : '') + money(r.sum) : '—'}</b><small>${r.n > 1 ? r.n + ' × ' + (r.p ? money(r.p) : '') : r.sum ? '' : r.ok ? 'brak ceny' : 'nie do sprzedania'}</small></div>
+      </div>`;
+    }).join('')}</div>`;
+  $('#eqRefresh').onclick = loadEq;
+  $('#eqOut').onclick = () => { eq.id = ''; eq.data = null; eq.err = ''; delete localStorage.steamid; delete localStorage.eqcache; renderEq(); };
+}
+function setSteam(id) {
+  if (id !== eq.id) { eq.data = null; delete localStorage.eqcache; }
+  eq.id = id; localStorage.steamid = id; renderEq(); loadEq();
+}
+$('#eqpage').addEventListener('click', e => { const r = e.target.closest('.eqrow'); if (r && st.byH.has(r.dataset.h)) showModal(r.dataset.h); });
+function showView(v) {
+  document.body.dataset.view = v;
+  $$('#tabs button').forEach(t => t.classList.toggle('on', t.dataset.v === v));
+  if (v === 'combo') renderCombo();
+  if (v === 'eq') { renderEq(); if (eq.id && (!eq.data || Date.now() - eq.data.at > 30 * 60000)) loadEq(); }
+  setHH(); scrollTo({ top: 0 });
+}
+// powrót z logowania Steam
+(() => {
+  const q = new URLSearchParams(location.search), cid = q.get('openid.claimed_id');
+  if (!q.has('steam')) return;
+  history.replaceState(null, '', location.pathname);
+  const m = (cid || '').match(/(7656119\d{10})/);
+  if (m) { localStorage.steamid = m[1]; eq.id = m[1]; }
+  document.body.dataset.view = 'eq';
+})();
+
 // ---------- zakładki ----------
 $('#tabs').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  document.body.dataset.view = b.dataset.v;
-  $$('#tabs button').forEach(t => t.classList.toggle('on', t === b));
-  if (b.dataset.v === 'combo') renderCombo();
-  setHH(); scrollTo({ top: 0 });
+  const b = e.target.closest('button'); if (b) showView(b.dataset.v);
 });
 const setHH = () => document.documentElement.style.setProperty('--hh', $('#top').offsetHeight + 'px');
 addEventListener('resize', setHH);
@@ -359,12 +494,14 @@ async function init() {
     st.updated = j.updated; st.source = j.source;
     apply();
     if (document.body.dataset.view === 'combo') renderCombo();
+    if (document.body.dataset.view === 'eq') renderEq();
   } catch (e) {
     $('#status').textContent = '';
     $('#grid').innerHTML = `<div class="empty"><h3>Nie udało się wczytać cen</h3>Sprawdź internet i spróbuj ponownie.<br><br><button class="btn" style="max-width:200px;margin:auto" onclick="location.reload()">Odśwież</button></div>`;
   }
 }
 init();
+if (document.body.dataset.view === 'eq') showView('eq');
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
