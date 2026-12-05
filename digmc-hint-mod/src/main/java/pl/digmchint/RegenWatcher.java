@@ -21,8 +21,8 @@ import java.util.UUID;
 
 /**
  * Czyta HP innych graczy (to samo, co pokazuja mody typu Player Health Indicators)
- * i wykrywa szybkie leczenie = Regeneracja 4 z lampionu.
- * Regen IV leczy ok. 3.3 HP/s, zwykle leczenie z jedzenia max ok. 2 HP/s, zloty ogryzek (Regen II) ok. 0.8 HP/s.
+ * i wykrywa szybkie leczenie = Regeneracja 5 z lampionu (lampion jest nieskonczony).
+ * Regen V leczy ok. 6.7 HP/s, Regen IV ok. 3.3 HP/s, zwykle leczenie z jedzenia max ok. 2 HP/s, zloty ogryzek (Regen II) ok. 0.8 HP/s.
  */
 public class RegenWatcher {
 	static class Track {
