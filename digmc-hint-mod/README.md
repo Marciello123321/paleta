@@ -27,3 +27,9 @@ Sprawdź regulamin serwera – mod tylko wyświetla napisy, ale zasady bywają r
 - Regeneracja 4 to ok. 3,3 HP/s, jedzenie najwyżej ok. 2 HP/s, a złote jabłko (Regeneracja 2) ok. 0,8 HP/s.
   Próg 3.0 możesz zmienić w configu (`regenThreshold`, `regenWindowTicks`, `watchRange`, `lantern`).
 - Jeśli serwer ukrywa prawdziwe HP graczy, wykrywanie regeneracji nie zadziała, ale alarm lampionu w ręce nadal tak.
+
+## Asystent walki – jeden napis, co zrobić TERAZ (priorytet od góry)
+1. **UCIEKA – DZWONEK!** – przeciwnik ma mało HP (`lowHp`, domyślnie 4 serca) i odpalił elytrę.
+2. **REGENERACJA – RÓŻDŻKA!** – leczy się jak z Regeneracji 4.
+3. **MA LAMPION – RÓŻDŻKA!** – trzyma lampion.
+4. **MA MAŁO HP – ATAKUJ!** (pomarańczowy) – dobijaj, nie odpuszczaj.

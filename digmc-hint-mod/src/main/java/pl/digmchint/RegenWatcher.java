@@ -25,7 +25,7 @@ public class RegenWatcher {
 	static class Track {
 		final ArrayDeque<float[]> samples = new ArrayDeque<>(); // {tick, hp}
 		long regenUntil, lastSound;
-		boolean lantern;
+		boolean lantern, gliding, low;
 		String name = "";
 		float hp, max;
 	}
@@ -56,6 +56,11 @@ public class RegenWatcher {
 			boolean lanternNow = isLantern(p.getMainHandStack(), c.lantern) || isLantern(p.getOffHandStack(), c.lantern);
 			if (lanternNow && !t.lantern) alert(mc, t, now);
 			t.lantern = lanternNow;
+			boolean glideNow = p.isGliding();
+			boolean lowNow = t.hp <= c.lowHp;
+			if (glideNow && !t.gliding && lowNow) alert(mc, t, now); // ucieka z malym HP
+			t.gliding = glideNow;
+			t.low = lowNow;
 
 			t.samples.addLast(new float[]{tick, p.getHealth()});
 			while (!t.samples.isEmpty() && tick - t.samples.peekFirst()[0] > c.regenWindowTicks) t.samples.removeFirst();
@@ -87,25 +92,31 @@ public class RegenWatcher {
 		// lista graczy z HP po prawej stronie (jak Player Health Indicators, tylko w rogu)
 		List<Map.Entry<UUID, Track>> list = new ArrayList<>(tracks.entrySet());
 		int y = 6;
-		String alertName = null; boolean alertLantern = false;
+		String alertName = null, alertText = null; int alertPrio = 0;
 		for (var e : list) {
 			Track t = e.getValue();
 			boolean regen = now < t.regenUntil;
 			boolean isTarget = target != null && target.getUuid().equals(e.getKey());
 			String line = (isTarget ? "> " : "") + t.name + "  " + String.format("%.1f", t.hp / 2f) + "❤"
-					+ (regen ? "  REGEN!" : "") + (t.lantern ? "  [LAMPION]" : "");
-			int color = regen || t.lantern ? 0xFF5555 : (isTarget ? 0xFFFF55 : 0xFFFFFF);
+					+ (regen ? "  REGEN!" : "") + (t.lantern ? "  [LAMPION]" : "") + (t.gliding ? "  [LECI]" : "");
+			int color = regen || t.lantern ? 0xFF5555 : t.low ? 0xFFAA00 : (isTarget ? 0xFFFF55 : 0xFFFFFF);
 			ctx.drawTextWithShadow(tr, line, w - tr.getWidth(line) - 6, y, color);
 			y += 11;
-			if ((regen || t.lantern) && (alertName == null || isTarget)) { alertName = t.name; alertLantern = t.lantern && !regen; }
+			// priorytet: ucieka > regeneracja > lampion > malo HP; gracz w celowniku wygrywa remis
+			int prio = 0; String txt = null;
+			if (t.gliding && t.low) { prio = 4; txt = "UCIEKA \u2013 DZWONEK!"; }
+			else if (regen) { prio = 3; txt = "REGENERACJA \u2013 R\u00d3\u017bD\u017bKA!"; }
+			else if (t.lantern) { prio = 2; txt = "MA LAMPION \u2013 R\u00d3\u017bD\u017bKA!"; }
+			else if (t.low && (isTarget || target == null)) { prio = 1; txt = "MA MA\u0141O HP \u2013 ATAKUJ!"; }
+			if (txt != null && (prio > alertPrio || (prio == alertPrio && isTarget))) { alertPrio = prio; alertText = txt; alertName = t.name; }
 		}
 
 		if (alertName != null) {
-			String big = alertLantern ? "MA LAMPION – RÓŻDŻKA!" : "REGENERACJA – RÓŻDŻKA!";
+			String big = alertText;
 			var m = ctx.getMatrices();
 			m.push();
 			m.scale(2f, 2f, 1f);
-			ctx.drawCenteredTextWithShadow(tr, big, w / 4, h / 4 + 14, 0xFF3333);
+			ctx.drawCenteredTextWithShadow(tr, big, w / 4, h / 4 + 14, alertPrio == 1 ? 0xFFAA00 : 0xFF3333);
 			m.pop();
 			ctx.drawCenteredTextWithShadow(tr, alertName, w / 2, h / 2 + 50, 0xFFFFFF);
 		}
