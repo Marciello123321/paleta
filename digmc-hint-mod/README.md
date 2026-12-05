@@ -19,3 +19,11 @@ Uwaga: przy innej wersji MC niektóre nazwy w kodzie mogą wymagać poprawki –
   nazw przedmiotów (małymi literami), np. `"bell": "dzwon"`.
 
 Sprawdź regulamin serwera – mod tylko wyświetla napisy, ale zasady bywają różne.
+
+## Wykrywanie lampionu / Regeneracji 4
+- W prawym górnym rogu: lista graczy w pobliżu z HP (❤), `REGEN!` i `[LAMPION]`. `>` oznacza gracza, w którego celujesz.
+- Gdy ktoś bierze lampion do ręki albo leczy się szybciej niż `regenThreshold` HP/s, pojawia się duży napis
+  **„REGENERACJA – RÓŻDŻKA!”** i dźwięk kowadła.
+- Regeneracja 4 to ok. 3,3 HP/s, jedzenie najwyżej ok. 2 HP/s, a złote jabłko (Regeneracja 2) ok. 0,8 HP/s.
+  Próg 3.0 możesz zmienić w configu (`regenThreshold`, `regenWindowTicks`, `watchRange`, `lantern`).
+- Jeśli serwer ukrywa prawdziwe HP graczy, wykrywanie regeneracji nie zadziała, ale alarm lampionu w ręce nadal tak.

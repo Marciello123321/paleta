@@ -32,6 +32,11 @@ public class DigHintClient implements ClientModInitializer {
 		double fieldDuration = 8.0; // s dzialania pola
 		int cdBell = 60, cdField = 90, cdCastle = 120, cdWand = 60; // cooldowny (s) - USTAW WLASNE
 		String bell = "dzwon", field = "pole", castle = "zamek", wand = "różd"; // fragmenty nazw (male litery)
+		// --- wykrywanie lampionu / Regeneracji 4 u innych graczy ---
+		String lantern = "lampion";   // fragment nazwy lampionu (plus zwykle latarnie z MC)
+		double regenThreshold = 3.0;  // HP/s leczenia uznane za Regen 4 (Regen IV ~3.3, jedzenie max ~2)
+		int regenWindowTicks = 30;    // z ilu tickow liczyc (20 tickow = 1 s)
+		double watchRange = 32;       // zasieg obserwowania graczy (kratki)
 	}
 
 	enum State { IDLE, ARMED, WAIT_FIELD, FIELD_ACTIVE }
@@ -54,6 +59,7 @@ public class DigHintClient implements ClientModInitializer {
 				lastEvent = now();
 			}
 			if (state != State.IDLE && now() - lastEvent > 45000) state = State.IDLE;
+			RegenWatcher.tick(c);
 		});
 		UseItemCallback.EVENT.register((p, w, h) -> {
 			if (w.isClient()) onUse(p.getStackInHand(h));
@@ -63,7 +69,11 @@ public class DigHintClient implements ClientModInitializer {
 			if (w.isClient()) onUse(p.getStackInHand(h));
 			return ActionResult.PASS;
 		});
-		HudRenderCallback.EVENT.register((ctx, tick) -> render(ctx));
+		HudRenderCallback.EVENT.register((ctx, tick) -> {
+			render(ctx);
+			MinecraftClient mc = MinecraftClient.getInstance();
+			if (mc.player != null && !mc.options.hudHidden) RegenWatcher.render(ctx, mc);
+		});
 	}
 
 	static long now() { return System.currentTimeMillis(); }
