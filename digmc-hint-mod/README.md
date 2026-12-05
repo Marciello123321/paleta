@@ -31,5 +31,13 @@ Sprawdź regulamin serwera – mod tylko wyświetla napisy, ale zasady bywają r
 ## Asystent walki – jeden napis, co zrobić TERAZ (priorytet od góry)
 1. **UCIEKA – DZWONEK!** – przeciwnik ma mało HP (`lowHp`, domyślnie 4 serca) i odpalił elytrę.
 2. **REGENERACJA – RÓŻDŻKA!** – leczy się jak z Regeneracji 4.
-3. **MA LAMPION – RÓŻDŻKA!** – trzyma lampion.
+3. **UŻYŁ LAMPIONU – RÓŻDŻKA!** – wykryte po efekcie (patrz niżej). Samo trzymanie lampionu nie alarmuje.
 4. **MA MAŁO HP – ATAKUJ!** (pomarańczowy) – dobijaj, nie odpuszczaj.
+
+## Jak wykrywane jest UŻYCIE lampionu
+Serwer nie wysyła listy efektów innych graczy, ale wysyła **kolory cząsteczek ich efektów**. Mod sprawdza:
+1. cząsteczki w kolorze Regeneracji pojawiły się, a gracz chwilę wcześniej trzymał lampion,
+2. albo w ręce ubyło lampionów,
+3. albo ma cząsteczki Regeneracji i leczy się w tempie Regeneracji 4 (≥ `regenThreshold` HP/s).
+Alarm trwa `lanternSeconds` (domyślnie 10 s – ustaw prawdziwy czas efektu lampionu) albo dopóki widać cząsteczki.
+Jeśli serwer ukrywa cząsteczki efektu, zostaje wykrywanie po tempie leczenia.

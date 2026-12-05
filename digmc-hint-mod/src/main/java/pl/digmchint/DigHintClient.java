@@ -37,6 +37,7 @@ public class DigHintClient implements ClientModInitializer {
 		double regenThreshold = 3.0;  // HP/s leczenia uznane za Regen 4 (Regen IV ~3.3, jedzenie max ~2)
 		int regenWindowTicks = 30;    // z ilu tickow liczyc (20 tickow = 1 s)
 		double watchRange = 32;       // zasieg obserwowania graczy (kratki)
+		double lanternSeconds = 10;   // ile s trwa efekt lampionu (USTAW Z SERWERA)
 		double lowHp = 8;             // ponizej tylu HP (8 = 4 serca) "MA MALO HP" / "UCIEKA"
 	}
 
