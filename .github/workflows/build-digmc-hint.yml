@@ -1,0 +1,21 @@
+name: Build DigMC Hint mod
+on:
+  workflow_dispatch:
+  push:
+    paths: ['digmc-hint-mod/**', '.github/workflows/build-digmc-hint.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.12 }
+      - run: gradle build
+        working-directory: digmc-hint-mod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digmc-hint-mod
+          path: digmc-hint-mod/build/libs/digmc-hint-*.jar

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "digmchint",
+  "version": "${version}",
+  "name": "DigMC Hint",
+  "description": "Podpowiedzi na ekranie do eventowek (dzwonek, pole smierci, zamek, rozdzka). Tylko podpowiada, niczego nie uzywa za gracza.",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.digmchint.DigHintClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~${mcver}", "fabric-api": "*" }
+}
