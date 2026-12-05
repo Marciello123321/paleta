@@ -31,7 +31,7 @@ Sprawdź regulamin serwera – mod tylko wyświetla napisy, ale zasady bywają r
 ## Asystent walki – jeden napis, co zrobić TERAZ (priorytet od góry)
 1. **UCIEKA – DZWONEK!** – przeciwnik ma mało HP (`lowHp`, domyślnie 4 serca) i odpalił elytrę.
 2. **REGENERACJA – RÓŻDŻKA!** – leczy się jak z Regeneracji 5 (lampion).
-3. **UŻYŁ LAMPIONU – RÓŻDŻKA!** – wykryte po efekcie (patrz niżej). Samo trzymanie lampionu nie alarmuje.
+3. **PRZECIWNIK UŻYŁ LAMPIONU!** – wykryte po efekcie (patrz niżej). Samo trzymanie lampionu nie alarmuje.
 4. **MA MAŁO HP – ATAKUJ!** (pomarańczowy) – dobijaj, nie odpuszczaj.
 
 ## Jak wykrywane jest UŻYCIE lampionu
@@ -42,8 +42,3 @@ Serwer nie wysyła listy efektów innych graczy, ale wysyła **kolory cząstecze
 Alarm trwa `lanternSeconds` (domyślnie 10 s – ustaw prawdziwy czas efektu lampionu) albo dopóki widać cząsteczki.
 Jeśli serwer ukrywa cząsteczki efektu, zostaje wykrywanie po tempie leczenia.
 
-## Cooldown lampionu przeciwnika i podgląd przedmiotu
-- Serwer **nie wysyła** cooldownów przedmiotów innych graczy, więc mod liczy go sam: od wykrytego użycia lampionu
-  odlicza `lanternCooldown` sekund (USTAW prawdziwy czas). Na liście w rogu: `lampion: 23s` / `lampion: GOTOWY`.
-- Gdy celujesz w gracza (`showTargetItem`), pod celownikiem widać jego przedmiot(y) w rękach: ikonę, nazwę i opis (lore).
-  Jeśli plugin serwera wpisuje cooldown w opis przedmiotu, zobaczysz go tutaj.

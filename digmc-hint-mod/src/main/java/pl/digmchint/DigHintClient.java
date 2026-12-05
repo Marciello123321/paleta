@@ -37,8 +37,6 @@ public class DigHintClient implements ClientModInitializer {
 		double regenThreshold = 5.0;  // HP/s leczenia uznane za lampion (Regen V ~6.7 HP/s, Regen IV ~3.3, jedzenie max ~2, zlote jablko ~0.8)
 		int regenWindowTicks = 30;    // z ilu tickow liczyc (20 tickow = 1 s)
 		double watchRange = 32;       // zasieg obserwowania graczy (kratki)
-		double lanternCooldown = 60;  // cooldown lampionu przeciwnika (s) - USTAW Z SERWERA
-		boolean showTargetItem = true; // pokaz przedmiot (nazwa + opis) gracza, w ktorego celujesz
 		double lanternSeconds = 10;   // ile s trwa efekt lampionu (USTAW Z SERWERA)
 		double lowHp = 8;             // ponizej tylu HP (8 = 4 serca) "MA MALO HP" / "UCIEKA"
 	}
