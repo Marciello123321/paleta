@@ -536,10 +536,11 @@ async function renderCases() {
   if (!cs.list) { el.innerHTML = '<div class="spin"></div>'; await loadCases(); }
   if (!st.all.length) { el.innerHTML = '<div class="spin"></div><p class="muted" style="text-align:center">Wczytuję ceny…</p>'; return; }
   if (cs.mode === 'hl') return renderHL();
+  if (cs.mode === 'inv') return renderInv();
   const S = cs.stats, bal = S.won - S.spent;
   const stats = `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`;
   if (!cs.cur) {
-    el.innerHTML = gameSeg() + `<div class="cshead"><h2>Otwieranie skrzynek</h2><p class="muted">Symulator z prawdziwą zawartością i szansami z gry. Sprawdź, czy by się opłaciło – bez wydawania pieniędzy.</p></div>${stats}
+    el.innerHTML = gameSeg() + `<div class="cshead"><h2>Otwieranie skrzynek</h2><p class="muted">Symulator z prawdziwą zawartością i szansami z gry. Sprawdź, czy by się opłaciło – bez wydawania pieniędzy.</p></div>${walletChip()}${stats}
       <div class="cslist">${cs.list.map((c, i) => { const p = st.byH.get(c.n)?.p; return `<button class="csitem" data-i="${i}" style="animation-delay:${Math.min(i, 20) * 25}ms"><img src="${caseImg(c)}" alt="" loading="lazy"><b>${esc(c.n.replace(/ Case$/, ''))}</b><span>${p != null ? money(p) : '—'}</span></button>`; }).join('')}</div>
       ${S.n ? '<button class="link" id="csReset" style="margin:18px auto;display:block">Wyzeruj statystyki</button>' : ''}`;
     return;
@@ -553,9 +554,10 @@ async function renderCases() {
   el.innerHTML = `<button class="back" id="csBack">← Wszystkie skrzynki</button>
     <div class="csopen"><img class="cbox" id="cbox" src="${caseImg(c)}" alt=""><h2>${esc(c.n)}</h2>
     <p class="muted small">Skrzynka ${money(price - KEY)} + klucz ≈ ${money(KEY)}</p>
+    ${walletChip()}
     <div class="roul" id="roul"><div class="strip" id="strip"></div><div class="mark"></div></div>
     <div id="csres"></div>
-    <div class="qty" id="csQty">${[1, 5, 10, 20, 40].map(n => `<button data-n="${n}" class="${cs.qty === n ? 'on' : ''}">${n}×</button>`).join('')}</div>
+    <div class="qty" id="csQty">${[1, 5, 10, 20, 40, 100, 500, 1000].map(n => `<button data-n="${n}" class="${cs.qty === n ? 'on' : ''}">${n}×</button>`).join('')}</div>
     <button class="btn acc" id="csOpen">${icon('case')}${openLabel(price)}</button></div>
     ${stats}
     <div class="odds">${ODDS.map(([p, t]) => `<span style="--c:${TIERC(t)}"><i></i>${TIERN(t)} <b>${String(p).replace('.', ',')}%</b></span>`).join('')}</div>
@@ -565,7 +567,125 @@ async function renderCases() {
 }
 const rtile = r => `<div class="rt" style="--c:${TIERC(r.t)}">${img(r.x)}<small>${esc(r.x.skin)}</small></div>`;
 cs.qty = 1;
-const openLabel = price => cs.qty > 1 ? `Otwórz ${cs.qty} skrzynek za ${money(price * cs.qty)}` : `Otwórz za ${money(price)}`;
+const openLabel = price => cs.qty > 1 ? `Otwórz ${num(cs.qty)} skrzynek za ${money(price * cs.qty)}` : `Otwórz za ${money(price)}`;
+// ---------- portfel, schowek, osiągnięcia ----------
+cs.wallet = localStorage.cswallet != null ? +localStorage.cswallet : 1000;
+cs.inv = JSON.parse(localStorage.csinv || '{}');
+cs.ach = new Set(JSON.parse(localStorage.csach || '[]'));
+const saveCs = () => { localStorage.cswallet = cs.wallet; localStorage.csinv = JSON.stringify(cs.inv); localStorage.csstats = JSON.stringify(cs.stats); localStorage.csach = JSON.stringify([...cs.ach]); };
+const walletChip = () => `<div class="wallet"><span>${icon('wallet')}Portfel</span><b id="walletV">${money(cs.wallet)}</b><button id="topup" aria-label="Doładuj">+ 1000 zł</button></div>`;
+function updWallet() { const w = $('#walletV'); if (w) { w.textContent = money(cs.wallet); w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump'); } }
+function canPay(total) {
+  if (cs.wallet >= total) return true;
+  toast('Za mało w portfelu – doładuj +1000 zł'); buzz([30, 40, 30]);
+  const w = $('.wallet'); if (w) { w.classList.remove('nope'); void w.offsetWidth; w.classList.add('nope'); }
+  return false;
+}
+const ACH = [
+  ['first', '🎁', 'Pierwsza skrzynka', 'Otwórz 1 skrzynkę', S => S.n >= 1],
+  ['c100', '📦', 'Kolekcjoner', 'Otwórz 100 skrzynek', S => S.n >= 100],
+  ['c1000', '🏭', 'Fabryka skrzynek', 'Otwórz 1000 skrzynek', S => S.n >= 1000],
+  ['c10k', '🤯', 'Uzależniony', 'Otwórz 10 000 skrzynek', S => S.n >= 10000],
+  ['covert', '🔴', 'Czerwony drop', 'Wylosuj Covert', (S, c) => c.covert],
+  ['knife', '🔪', 'Złoty drop', 'Wylosuj nóż lub rękawice', (S, c) => c.rare],
+  ['st', '⚙️', 'StatTrak™', 'Wylosuj coś ze StatTrakiem', (S, c) => c.stt],
+  ['fn', '✨', 'Prosto z fabryki', 'Wylosuj Covert w Factory New', (S, c) => c.covertFN],
+  ['plus', '📈', 'Na plusie', 'Wyjdź na plus przy 10+ skrzynkach naraz', (S, c) => c.plus],
+  ['k1', '💰', 'Tysiącznik', 'Jeden drop wart ponad 1000 zł', (S, c) => c.big],
+  ['rich', '🤑', 'Bogacz', 'Miej 10 000 zł w portfelu', () => cs.wallet >= 10000],
+  ['broke', '💸', 'Bankrut', 'Wydaj na skrzynki ponad 5000 zł', S => S.spent >= 5000]
+];
+function record(res, price) {
+  const S = cs.stats, won = res.reduce((a, r) => a + r.x.p, 0), spent = price * res.length;
+  S.n += res.length; S.spent += spent; S.won += won; cs.wallet -= spent;
+  const ctx = { plus: res.length >= 10 && won > spent };
+  for (const r of res) {
+    cs.inv[r.x.h] = (cs.inv[r.x.h] || 0) + 1;
+    if (!S.best || r.x.p > S.best.p) S.best = { h: r.x.h, p: r.x.p };
+    if (r.t === 'rare') ctx.rare = 1; if (r.t === 5) ctx.covert = 1; if (r.t === 5 && r.x.wear === 0) ctx.covertFN = 1;
+    if (r.x.stt) ctx.stt = 1; if (r.x.p >= 1000) ctx.big = 1;
+  }
+  checkAch(ctx); saveCs(); updWallet();
+  return { won, spent };
+}
+function checkAch(ctx = {}) {
+  const got = ACH.filter(a => !cs.ach.has(a[0]) && a[4](cs.stats, ctx));
+  got.forEach((a, i) => { cs.ach.add(a[0]); if (i < 3) setTimeout(() => { achPop(a); confetti(40); buzz([20, 40, 20]); }, 600 + i * 1700); });
+  if (got.length > 3) setTimeout(() => toast(`🏆 +${got.length - 3} kolejne osiągnięcia – zobacz w Schowku`), 600 + 3 * 1700);
+  if (got.length) saveCs();
+}
+function achPop(a) {
+  const el = document.createElement('div'); el.className = 'achpop';
+  el.innerHTML = `<span>${a[1]}</span><div><small>Osiągnięcie odblokowane</small><b>${a[2]}</b></div>`;
+  document.body.append(el); setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3200);
+}
+function renderInv() {
+  const rows = Object.entries(cs.inv).map(([h, n]) => ({ x: st.byH.get(h), n })).filter(r => r.x).sort((a, b) => b.x.p * b.n - a.x.p * a.n);
+  const val = rows.reduce((a, r) => a + r.x.p * r.n, 0), cnt = rows.reduce((a, r) => a + r.n, 0);
+  $('#casespage').innerHTML = gameSeg() + `<div class="invtop">
+      <div class="invcard w"><small>${icon('wallet')}Portfel</small><b id="walletV">${money(cs.wallet)}</b><button class="btn ghost" id="topup">+ Doładuj 1000 zł</button></div>
+      <div class="invcard"><small>${icon('case')}Schowek · ${num(cnt)} szt.</small><b>${money(val)}</b><button class="btn" id="sellAll" ${cnt ? '' : 'disabled'}>Sprzedaj wszystko</button></div>
+    </div>
+    ${cnt ? `<div class="invbar"><button class="chip" id="sellCheap">Sprzedaj tanie (&lt; 5 zł)</button><span class="muted small">Sprzedajesz po cenie rynkowej</span></div>` : ''}
+    <div class="invlist">${rows.slice(0, 300).map((r, i) => `<div class="invrow" style="--c:${r.x.color};animation-delay:${Math.min(i, 15) * 20}ms" data-h="${esc(r.x.h)}">
+      ${img(r.x)}<div class="n"><small>${esc((r.x.star ? '★ ' : '') + (r.x.weapon || ''))}${r.x.stt ? ' · ST™' : ''}</small><b>${esc(r.x.skin)}</b><span>${WEARS[r.x.wear]?.[1] || ''}${r.n > 1 ? ' · ' + r.n + ' szt.' : ''}</span></div>
+      <button class="sell" data-sell="${esc(r.x.h)}">${money(r.x.p * r.n)}<small>sprzedaj</small></button></div>`).join('') || '<div class="empty"><h3>Schowek jest pusty</h3>Otwórz skrzynki – wszystko, co wylosujesz, ląduje tutaj.</div>'}</div>
+    ${rows.length > 300 ? `<p class="muted small" style="text-align:center">+ ${rows.length - 300} tańszych przedmiotów</p>` : ''}
+    <div class="vh">Osiągnięcia · ${cs.ach.size}/${ACH.length}</div>
+    <div class="achgrid">${ACH.map(a => `<div class="ach${cs.ach.has(a[0]) ? ' on' : ''}"><span>${a[1]}</span><b>${a[2]}</b><small>${a[3]}</small></div>`).join('')}</div>`;
+}
+function sell(hs) {
+  let got = 0;
+  for (const h of hs) { const x = st.byH.get(h), n = cs.inv[h] || 0; if (x && n) { got += x.p * n; delete cs.inv[h]; } }
+  if (!got) return;
+  cs.wallet += got; checkAch(); saveCs(); renderInv(); updWallet(); toast('Sprzedano za ' + money(got)); buzz(15);
+}
+// masowe otwieranie (100–1000): szybkie przeliczanie z licznikiem na żywo
+function openMass() {
+  if (cs.spinning) return;
+  const c = cs.cur, n = cs.qty, price = (st.byH.get(c.n)?.p || 0) + KEY;
+  if (!canPay(price * n)) return;
+  cs.spinning = true; $('#csOpen').disabled = true; $('#roul').style.display = 'none';
+  $('#cbox').classList.add('rumble');
+  const res = [], cnt = { rare: 0, 5: 0, 4: 0, 3: 0, 2: 0 };
+  $('#csres').innerHTML = `<div class="mass"><div class="mhead"><b id="mN">0</b><span>/ ${num(n)}</span></div>
+    <div class="mbar"><i id="mBar"></i></div>
+    <div class="mlive">${['rare', 5, 4, 3, 2].map(t => `<span style="--c:${TIERC(t)}"><i></i><b id="mc${t}">0</b></span>`).join('')}</div>
+    <div class="mrow"><span>Wylosowano za</span><b id="mWon">0,00 zł</b></div><div class="feed" id="feed"></div></div><div id="msum"></div>`;
+  const dur = 2200 + Math.log10(n) * 900, t0 = performance.now();
+  const frame = now => {
+    const k = Math.min(1, (now - t0) / dur), target = Math.round(n * (1 - Math.pow(1 - k, 2)));
+    let feed = '';
+    while (res.length < target) {
+      const r = roll(c); if (!r) break; res.push(r); cnt[r.t]++;
+      if (TORD(r.t) >= 4) feed = `<div class="fi" style="--c:${TIERC(r.t)}" data-h="${esc(r.x.h)}">${img(r.x)}<b>${money(r.x.p)}</b></div>` + feed;
+      if (r.t === 'rare') { buzz([40, 30, 40]); confetti(60); }
+    }
+    $('#mN').textContent = num(res.length); $('#mBar').style.width = (res.length / n * 100) + '%';
+    for (const t in cnt) $('#mc' + t).textContent = num(cnt[t]);
+    $('#mWon').textContent = money(res.reduce((a, r) => a + r.x.p, 0));
+    if (feed) { const f = $('#feed'); f.insertAdjacentHTML('afterbegin', feed); while (f.children.length > 24) f.lastChild.remove(); }
+    if (res.length < n && k < 1) return requestAnimationFrame(frame);
+    finishMass(res, price);
+  };
+  requestAnimationFrame(frame);
+}
+function finishMass(res, price) {
+  cs.spinning = false; $('#csOpen').disabled = false; $('#cbox').classList.remove('rumble');
+  const { won, spent } = record(res, price), diff = won - spent;
+  const top = [...res].sort((a, b) => b.x.p - a.x.p).slice(0, 12);
+  const cnt = t => res.filter(r => r.t === t).length;
+  $('#msum').innerHTML = `<div class="msum"><div class="mrow"><span>Wydane</span><b>${money(spent)}</b></div><div class="mrow"><span>Wylosowane skiny warte</span><b>${money(won)}</b></div>
+    <div class="mrow mtot"><span>Wynik</span><b class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${money(diff)}</b></div>
+    <div class="mrow"><span>Zwrot</span><b>${Math.round(won / spent * 100)}%</b></div>
+    <div class="mtiers">${['rare', 5, 4, 3, 2].filter(t => cnt(t)).map(t => `<span style="--c:${TIERC(t)}"><i></i>${TIERN(t)} <b>${num(cnt(t))}</b></span>`).join('')}</div>
+    <div class="vh" style="margin-top:12px">Top ${top.length} dropów</div>
+    <div class="multi">${top.map((r, i) => `<div class="mt${i === 0 ? ' best' : ''}" data-h="${esc(r.x.h)}" style="--c:${TIERC(r.t)};--d:${i * 90}ms"><div class="mtin"><div class="mback">${icon('case')}</div><div class="mfront">${img(r.x)}<small>${esc(r.x.skin)}</small><b>${money(r.x.p)}</b></div></div></div>`).join('')}</div>
+    <p class="muted small" style="margin:10px 0 0">Wszystko trafiło do Schowka – możesz to sprzedać.</p></div>`;
+  const s2 = document.querySelector('.csstats'); if (s2) s2.outerHTML = statsHTML();
+  buzz(diff >= 0 ? [30, 60, 30, 60, 80] : 25);
+  if (diff >= 0) confetti(100);
+}
 function statsHTML() {
   const S = cs.stats, bal = S.won - S.spent;
   return `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`;
@@ -575,6 +695,8 @@ const TORD = t => t === 'rare' ? 9 : t;
 function openMany() {
   if (cs.spinning) return;
   const c = cs.cur, n = cs.qty, price = (st.byH.get(c.n)?.p || 0) + KEY;
+  if (n > 40) return openMass();
+  if (!canPay(price * n)) return;
   const res = Array.from({ length: n }, () => roll(c)).filter(Boolean);
   if (!res.length) return;
   cs.spinning = true; $('#csOpen').disabled = true;
@@ -585,11 +707,8 @@ function openMany() {
   res.forEach((r, i) => setTimeout(() => { buzz(TORD(r.t) >= 4 ? [20, 30, 20] : 5); if (TORD(r.t) >= 4) confetti(r.t === 'rare' ? 120 : 30); }, i * step + 350));
   setTimeout(() => {
     cs.spinning = false; $('#csOpen').disabled = false;
-    const won = res.reduce((a, r) => a + r.x.p, 0), spent = price * res.length, S = cs.stats;
-    S.n += res.length; S.spent += spent; S.won += won;
+    const { won, spent } = record(res, price);
     const best = res.reduce((a, r) => r.x.p > a.x.p ? r : a);
-    if (!S.best || best.x.p > S.best.p) S.best = { h: best.x.h, p: best.x.p };
-    localStorage.csstats = JSON.stringify(S);
     const cnt = t => res.filter(r => r.t === t).length, diff = won - spent;
     $('#msum').innerHTML = `<div class="msum"><div class="mrow"><span>Wydane</span><b>${money(spent)}</b></div><div class="mrow"><span>Wygrane</span><b>${money(won)}</b></div>
       <div class="mrow mtot"><span>Wynik</span><b class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${money(diff)}</b></div>
@@ -607,6 +726,7 @@ function openCase() {
   const c = cs.cur, price = (st.byH.get(c.n)?.p || 0) + KEY, W = 124, WIN = 44;
   const items = Array.from({ length: 52 }, () => roll(c)).filter(Boolean);
   const win = items[WIN]; if (!win) return;
+  if (!canPay(price)) return;
   cs.spinning = true; $('#csOpen').disabled = true; $('#csres').innerHTML = '';
   const strip = $('#strip'), box = $('#roul');
   strip.style.transition = 'none'; strip.style.transform = 'translateX(0)';
@@ -625,8 +745,7 @@ function openCase() {
   requestAnimationFrame(tick);
   setTimeout(() => {
     cs.spinning = false; $('#csOpen').disabled = false;
-    const x = win.x, S = cs.stats; S.n++; S.spent += price; S.won += x.p; if (!S.best || x.p > S.best.p) S.best = { h: x.h, p: x.p };
-    localStorage.csstats = JSON.stringify(S);
+    const x = win.x, S = cs.stats; record([win], price);
     strip.children[WIN]?.classList.add('win');
     const diff = x.p - price;
     $('#csres').innerHTML = `<div class="csres" style="--c:${TIERC(win.t)}" data-h="${esc(x.h)}"><div class="cimg">${img(x, true)}</div><div><small style="color:${TIERC(win.t)}">${TIERN(win.t)}${x.stt ? ' · StatTrak™' : ''}</small><b>${esc((x.star ? '★ ' : '') + (x.weapon ? x.weapon + ' | ' : '') + x.skin)}</b><span>${x.wear >= 0 ? WEARS[x.wear][0] + ' · ' : ''}${money(x.p)}</span><em class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${money(diff)}</em></div></div>`;
@@ -647,12 +766,17 @@ $('#casespage').addEventListener('click', e => {
   const q = e.target.closest('#csQty button');
   if (q) { if (cs.spinning) return; cs.qty = +q.dataset.n; $$('#csQty button').forEach(b => b.classList.toggle('on', b === q)); $('#csOpen').innerHTML = icon('case') + openLabel((st.byH.get(cs.cur.n)?.p || 0) + KEY); return; }
   const mt = e.target.closest('.mt,.mbest'); if (mt && !cs.spinning) { showModal(mt.dataset.h); return; }
-  if (e.target.closest('#csReset')) { cs.stats = { n: 0, spent: 0, won: 0 }; localStorage.csstats = JSON.stringify(cs.stats); renderCases(); return; }
+  if (e.target.closest('#topup')) { cs.wallet += 1000; saveCs(); updWallet(); checkAch(); toast('+1000 zł w portfelu'); buzz(15); return; }
+  const sb = e.target.closest('[data-sell]'); if (sb) { const row = sb.closest('.invrow'); row.classList.add('sold'); setTimeout(() => sell([sb.dataset.sell]), 280); return; }
+  if (e.target.closest('#sellAll')) { sell(Object.keys(cs.inv)); confetti(50); return; }
+  if (e.target.closest('#sellCheap')) { sell(Object.keys(cs.inv).filter(h => (st.byH.get(h)?.p || 0) < 5)); return; }
+  const ir = e.target.closest('.invrow,.fi'); if (ir) { showModal(ir.dataset.h); return; }
+  if (e.target.closest('#csReset')) { cs.stats = { n: 0, spent: 0, won: 0 }; saveCs(); renderCases(); return; }
   const r = e.target.closest('.csres'); if (r) showModal(r.dataset.h);
 });
 
 // ---------- gra: droższy czy tańszy? ----------
-const gameSeg = () => `<div class="seg" id="gseg"><button data-g="cases" class="${cs.mode !== 'hl' ? 'on' : ''}">${icon('case')}Skrzynki</button><button data-g="hl" class="${cs.mode === 'hl' ? 'on' : ''}">${icon('star')}Zgadnij cenę</button></div>`;
+const gameSeg = () => `<div class="seg" id="gseg">${[['cases', 'case', 'Skrzynki'], ['inv', 'wallet', 'Schowek'], ['hl', 'star', 'Zgadnij']].map(([g, ic, l]) => `<button data-g="${g}" class="${cs.mode === g ? 'on' : ''}">${icon(ic)}${l}</button>`).join('')}</div>`;
 cs.mode = 'cases';
 const hl = { a: null, b: null, streak: 0, best: +(localStorage.hlbest || 0), busy: false, over: false };
 let hlPool = null;

@@ -1,5 +1,5 @@
 // Zawsze najpierw sieć (bez pamięci przeglądarki), żeby nowa wersja była od razu; bez internetu – ostatnia zapisana kopia.
-const C = 'skiny-v27';
+const C = 'skiny-v28';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
