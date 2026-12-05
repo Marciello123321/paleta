@@ -555,7 +555,8 @@ async function renderCases() {
     <p class="muted small">Skrzynka ${money(price - KEY)} + klucz ≈ ${money(KEY)}</p>
     <div class="roul" id="roul"><div class="strip" id="strip"></div><div class="mark"></div></div>
     <div id="csres"></div>
-    <button class="btn acc" id="csOpen">${icon('case')}Otwórz za ${money(price)}</button></div>
+    <div class="qty" id="csQty">${[1, 5, 10, 20, 40].map(n => `<button data-n="${n}" class="${cs.qty === n ? 'on' : ''}">${n}×</button>`).join('')}</div>
+    <button class="btn acc" id="csOpen">${icon('case')}${openLabel(price)}</button></div>
     ${stats}
     <div class="odds">${ODDS.map(([p, t]) => `<span style="--c:${TIERC(t)}"><i></i>${TIERN(t)} <b>${String(p).replace('.', ',')}%</b></span>`).join('')}</div>
     <div class="vh">Zawartość</div><div class="csgrid">${contents}</div>`;
@@ -563,7 +564,45 @@ async function renderCases() {
   strip.innerHTML = Array.from({ length: 9 }, () => { const r = roll(c); return r ? rtile(r) : ''; }).join('');
 }
 const rtile = r => `<div class="rt" style="--c:${TIERC(r.t)}">${img(r.x)}<small>${esc(r.x.skin)}</small></div>`;
+cs.qty = 1;
+const openLabel = price => cs.qty > 1 ? `Otwórz ${cs.qty} skrzynek za ${money(price * cs.qty)}` : `Otwórz za ${money(price)}`;
+function statsHTML() {
+  const S = cs.stats, bal = S.won - S.spent;
+  return `<div class="csstats"><div><small>Otwarte</small><b>${num(S.n)}</b></div><div><small>Wydane</small><b>${money(S.spent)}</b></div><div><small>Wygrane</small><b>${money(S.won)}</b></div><div><small>Bilans</small><b class="${bal >= 0 ? 'up' : 'down'}">${bal >= 0 ? '+' : ''}${money(bal)}</b></div></div>`;
+}
+const TORD = t => t === 'rare' ? 9 : t;
+// otwieranie wielu skrzynek naraz: kafelki odkrywają się jeden po drugim
+function openMany() {
+  if (cs.spinning) return;
+  const c = cs.cur, n = cs.qty, price = (st.byH.get(c.n)?.p || 0) + KEY;
+  const res = Array.from({ length: n }, () => roll(c)).filter(Boolean);
+  if (!res.length) return;
+  cs.spinning = true; $('#csOpen').disabled = true;
+  $('#roul').style.display = 'none';
+  $('#cbox').classList.remove('shake'); void $('#cbox').offsetWidth; $('#cbox').classList.add('shake');
+  const step = Math.max(45, Math.min(160, 2600 / n));
+  $('#csres').innerHTML = `<div class="multi">${res.map((r, i) => `<div class="mt" data-h="${esc(r.x.h)}" style="--c:${TIERC(r.t)};--d:${i * step}ms"><div class="mtin"><div class="mback">${icon('case')}</div><div class="mfront">${img(r.x)}<small>${esc(r.x.skin)}</small><b>${money(r.x.p)}</b></div></div></div>`).join('')}</div><div id="msum"></div>`;
+  res.forEach((r, i) => setTimeout(() => { buzz(TORD(r.t) >= 4 ? [20, 30, 20] : 5); if (TORD(r.t) >= 4) confetti(r.t === 'rare' ? 120 : 30); }, i * step + 350));
+  setTimeout(() => {
+    cs.spinning = false; $('#csOpen').disabled = false;
+    const won = res.reduce((a, r) => a + r.x.p, 0), spent = price * res.length, S = cs.stats;
+    S.n += res.length; S.spent += spent; S.won += won;
+    const best = res.reduce((a, r) => r.x.p > a.x.p ? r : a);
+    if (!S.best || best.x.p > S.best.p) S.best = { h: best.x.h, p: best.x.p };
+    localStorage.csstats = JSON.stringify(S);
+    const cnt = t => res.filter(r => r.t === t).length, diff = won - spent;
+    $('#msum').innerHTML = `<div class="msum"><div class="mrow"><span>Wydane</span><b>${money(spent)}</b></div><div class="mrow"><span>Wygrane</span><b>${money(won)}</b></div>
+      <div class="mrow mtot"><span>Wynik</span><b class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${money(diff)}</b></div>
+      <div class="mtiers">${['rare', 5, 4, 3, 2].filter(t => cnt(t)).map(t => `<span style="--c:${TIERC(t)}"><i></i>${TIERN(t)} <b>${cnt(t)}</b></span>`).join('')}</div>
+      <div class="mbest" data-h="${esc(best.x.h)}" style="--c:${TIERC(best.t)}">${img(best.x)}<div><small>Najlepszy drop</small><b>${esc((best.x.weapon ? best.x.weapon + ' | ' : '') + best.x.skin)}</b><span>${WEARS[best.x.wear]?.[0] || ''} · ${money(best.x.p)}</span></div></div></div>`;
+    $('.multi').querySelectorAll('.mt').forEach((el, i) => { if (res[i] === best) el.classList.add('best'); });
+    const s2 = document.querySelector('.csstats'); if (s2) s2.outerHTML = statsHTML();
+    buzz(diff >= 0 ? [30, 60, 30, 60, 80] : 25);
+  }, (res.length - 1) * step + 900);
+}
 function openCase() {
+  if (cs.qty > 1) return openMany();
+  $('#roul').style.display = '';
   if (cs.spinning) return;
   const c = cs.cur, price = (st.byH.get(c.n)?.p || 0) + KEY, W = 124, WIN = 44;
   const items = Array.from({ length: 52 }, () => roll(c)).filter(Boolean);
@@ -605,6 +644,9 @@ $('#casespage').addEventListener('click', e => {
   const it = e.target.closest('.csitem'); if (it) { cs.cur = cs.list[+it.dataset.i]; renderCases(); scrollTo({ top: 0 }); return; }
   if (e.target.closest('#csBack')) { if (cs.spinning) return; cs.cur = null; renderCases(); return; }
   if (e.target.closest('#csOpen')) { openCase(); return; }
+  const q = e.target.closest('#csQty button');
+  if (q) { if (cs.spinning) return; cs.qty = +q.dataset.n; $$('#csQty button').forEach(b => b.classList.toggle('on', b === q)); $('#csOpen').innerHTML = icon('case') + openLabel((st.byH.get(cs.cur.n)?.p || 0) + KEY); return; }
+  const mt = e.target.closest('.mt,.mbest'); if (mt && !cs.spinning) { showModal(mt.dataset.h); return; }
   if (e.target.closest('#csReset')) { cs.stats = { n: 0, spent: 0, won: 0 }; localStorage.csstats = JSON.stringify(cs.stats); renderCases(); return; }
   const r = e.target.closest('.csres'); if (r) showModal(r.dataset.h);
 });
